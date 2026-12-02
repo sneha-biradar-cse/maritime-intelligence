@@ -421,163 +421,91 @@ elif _mode:
                "decisions. For a pilot, set up users with scripts/manage_users.py.")
 
 tabs = st.tabs([
-    "Executive Dashboard",
+    "\u2b50 Executive Dashboard",
     "\u2b50 Vessel Intelligence",
     "⭐ Cargo Forecasting",
     "\u2b50 Trade Intelligence",
-    "Anomaly Detection",
+    "\u2b50 Anomaly Detection",
     "\u2b50 Incentive Engine",
+    "\u2b50 Sagar Aankalan",
     "Digital Twin",
     "AI Maritime Copilot",
     "Data Pipeline",
 ])
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# TAB 1 — EXECUTIVE DASHBOARD
+# TAB 1 — EXECUTIVE DASHBOARD: CHAIRPERSON'S MONTHLY REPORT (real data)
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[0]:
     st.markdown('<div class="ys-content">', unsafe_allow_html=True)
-    st.markdown("""
-    <div class="sec-header">
-      <span class="sec-title">Executive Command Center</span>
-      <span class="sec-tag">Demo Data</span>
-      <div class="sec-sub">Port-wide operational overview — KPIs, vessel positions, berth utilization & revenue</div>
-    </div>""", unsafe_allow_html=True)
-    st.caption("⚠ Revenue (₹ Cr), KPI deltas, and port events on this tab are simulated — no financial/pricing dataset exists in this project. Berth utilization below is real (data/berths.csv + latest cargo tonnage); vessel positions are the same illustrative fleet used in the Vessel Intelligence tab.")
+    st.markdown("### Chairperson's monthly report")
+    st.markdown("<div style='font-size:14px;color:#44403C;max-width:980px'>One page for management: the headline of each subject, "
+                "and the decisions it calls for. Each headline comes from the module that owns the subject (named under it), so the "
+                "numbers always agree with the detail there.</div>", unsafe_allow_html=True)
+    cr_ = api_get("/chairperson/report", timeout=150)
+    if not cr_:
+        st.warning("The report could not be loaded from the backend.")
+    else:
+        st.markdown("<style>.cr-t{border:1px solid #E7E5E4;border-radius:10px;padding:10px 14px;background:#fff;border-top:4px solid #94A3B8;height:100%}"
+                    ".cr-t .l{font-size:12.5px;color:#57534E}.cr-t .v{font-size:25px;font-weight:750;color:#1C1917;line-height:1.2}"
+                    ".cr-t .s{font-size:12px;color:#57534E;margin-top:2px}"
+                    ".cr-c{border:1px solid #E7E5E4;border-radius:10px;padding:12px 16px;background:#fff;margin:8px 0}"
+                    ".cr-c .h{font-size:15px;font-weight:700;color:#1D4E89}.cr-c .p{font-size:14px;color:#1C1917;margin-top:3px;line-height:1.45}"
+                    ".cr-c .d{font-size:12px;color:#78716C;margin-top:4px}</style>", unsafe_allow_html=True)
+        tg_, rk_, al_, wt_ = cr_.get("target") or {}, cr_.get("ranking") or {}, cr_.get("alerts") or {}, cr_.get("waiting") or {}
+        tiles_ = []
+        if tg_.get("available"):
+            tiles_.append(("Cargo target " + tg_["financial_year"], f"{tg_['done_pct']:.1f}%",
+                           f"{tg_['done_t'] / 1e6:.2f} of {tg_['target_t'] / 1e6:.0f} MMT; needs {tg_['needed_per_month_t'] / 1e6:.2f} MMT a month",
+                           "#0F766E" if tg_.get("on_track") else "#B45309"))
+        if rk_:
+            tiles_.append(("Ship turnaround this year", f"{rk_['turnaround_so_far_h']:.1f} h",
+                           f"last year {rk_['turnaround_last_year_h']:.1f} h; rest of year needs {rk_['turnaround_needed_h']:.1f} h",
+                           "#B91C1C" if rk_["turnaround_needed_h"] < rk_["turnaround_so_far_h"] else "#0F766E"))
+        if al_:
+            tiles_.append(("Serious delay alerts", f"{al_['counts'].get('high', 0)}", f"last 90 days; {al_['counts'].get('medium', 0)} medium", "#B91C1C"))
+        if wt_:
+            tiles_.append(("Waiting on the customer's side", f"{wt_['customer_side_pct']:.0f}%", f"berth not free {wt_['port_side_pct']:.0f}%", "#B45309"))
+        for col_, (l_, v_, s_, c_) in zip(st.columns(max(len(tiles_), 1)), tiles_):
+            col_.markdown(f'<div class="cr-t" style="border-top-color:{c_}"><div class="l">{html.escape(l_)}</div><div class="v">{v_}</div>'
+                          f'<div class="s">{html.escape(s_)}</div></div>', unsafe_allow_html=True)
 
-    kpis = api_get("/executive/kpis") or {
-        "berth_utilization_pct": 72.4, "berth_delta": "+2.1%",
-        "active_vessels_inbound": 25, "vessels_delta": "+3",
-        "daily_throughput_mt": 124000, "throughput_delta": "+3.2%",
-        "revenue_cr": 118.5, "revenue_delta": "+6.8%",
-        "congestion_index": 0.63, "congestion_delta": "-0.04",
-        "vessels_at_anchor": 7, "anchor_delta": "+2",
-        "avg_turnaround_hrs": 22.4, "turnaround_delta": "-1.2%",
-        "forecast_accuracy_pct": 91.2, "accuracy_delta": "+0.8%",
-    }
+        st.markdown("#### Decisions this month")
+        dec_ = cr_.get("decisions") or []
+        if dec_:
+            st.dataframe(pd.DataFrame([{"Decision": d["decision"], "Lead": d["owner"], "Detail in": d["tab"]} for d in dec_]),
+                         hide_index=True, **_W_DF)
+        else:
+            st.success("No decision is due from this month's figures.")
+        try:
+            _pdf = requests.get(f"{API}/chairperson/report.pdf", timeout=150, headers=_auth_headers())
+            if _pdf.ok:
+                st.download_button("\u2913 Download the report (PDF)", _pdf.content, file_name="NMPA_chairperson_monthly_report.pdf",
+                                   mime="application/pdf", key="cr_pdf", type="primary")
+        except requests.RequestException:
+            st.caption("The PDF could not be prepared (backend not reachable).")
 
-    c1, c2, c3, c4 = st.columns(4)
-    with c1:
-        st.metric("Berth Utilization", f"{kpis['berth_utilization_pct']}%", kpis['berth_delta'])
-        st.metric("Avg Turnaround", f"{kpis['avg_turnaround_hrs']}h", kpis['turnaround_delta'])
-    with c2:
-        st.metric("Vessels Inbound", str(kpis['active_vessels_inbound']), kpis['vessels_delta'])
-        st.metric("Vessels at Anchor", str(kpis['vessels_at_anchor']), kpis['anchor_delta'])
-    with c3:
-        st.metric("Daily Throughput", f"{kpis['daily_throughput_mt']:,} MT", kpis['throughput_delta'])
-        st.metric(
-            "Forecast Accuracy" + (" (ML)" if kpis.get("forecast_accuracy_is_ml") else ""),
-            f"{kpis['forecast_accuracy_pct']}%", kpis['accuracy_delta']
-        )
-    with c4:
-        st.metric("Revenue Index", f"₹{kpis['revenue_cr']} Cr", kpis['revenue_delta'])
-        st.metric(
-            "Congestion Index" + (" (ML)" if kpis.get("congestion_index_is_ml") else ""),
-            f"{kpis['congestion_index']}", kpis['congestion_delta']
-        )
-
-    st.markdown("<br>", unsafe_allow_html=True)
-    col_left, col_right = st.columns([3, 2])
-
-    with col_left:
-        # NMPA Vessel Map
-        vessels_data = api_get("/vessels/") or {"vessels": []}
-        vessels = vessels_data.get("vessels", [])
-        if vessels:
-            df_v = pd.DataFrame(vessels)
-            fig_map = px.scatter(
-                df_v, x="lon", y="lat", size="capacity_mt",
-                color="commodity", color_discrete_map=COMMODITY_COLORS,
-                hover_name="name", hover_data={"commodity": True, "destination_name": True, "speed_kn": True, "delay_prob": True, "status": True},
-                title="Live Vessel Positions — New Mangalore Port Authority (NMPA) Approach & Anchorages",
-                labels={"lon": "Longitude (°E)", "lat": "Latitude (°N)"},
-                size_max=26,
-            )
-            # Add NMPA Port Harbor Indicator Marker
-            fig_map.add_trace(go.Scatter(
-                x=[74.8100], y=[12.9200],
-                mode="markers+text",
-                marker=dict(size=14, color="#DC2626", symbol="star"),
-                name="NMPA Port (Panambur)",
-                text=["NMPA Harbor"],
-                textposition="top center",
-                textfont=dict(size=11, color="#DC2626", family="Arial Black")
-            ))
-            fig_map.update_layout(**PLOTLY_THEME, height=380, showlegend=True,
-                                   legend=dict(orientation="h", y=-0.2, font=dict(size=10)))
-            fig_map.update_traces(marker=dict(opacity=0.85, line=dict(width=0.5, color="white")))
-            st.plotly_chart(fig_map, **_W_CHART)
-
-        # Revenue & Throughput Trend
-        trend = api_get("/executive/revenue-trend") or {"dates": [], "revenue_cr": [], "throughput_mt": []}
-        if trend.get("dates"):
-            fig_trend = make_subplots(specs=[[{"secondary_y": True}]])
-            fig_trend.add_trace(go.Scatter(
-                x=trend["dates"], y=trend["revenue_cr"], name="Revenue (₹ Cr)",
-                line=dict(color=GOLD, width=2.5), fill="tozeroy",
-                fillcolor="rgba(245,158,11,0.08)"
-            ), secondary_y=False)
-            fig_trend.add_trace(go.Scatter(
-                x=trend["dates"], y=trend["throughput_mt"], name="Throughput (MT)",
-                line=dict(color="#2563EB", width=2, dash="dot")
-            ), secondary_y=True)
-            fig_trend.update_layout(**PLOTLY_THEME, height=260, title="30-Day Revenue & Throughput Trend",
-                                     legend=dict(orientation="h", y=-0.2))
-            fig_trend.update_yaxes(title_text="Revenue (₹ Cr)", secondary_y=False,
-                                    gridcolor="#FEF3C7", linecolor="#FDE68A")
-            fig_trend.update_yaxes(title_text="Throughput (MT)", secondary_y=True,
-                                    gridcolor="rgba(0,0,0,0)", linecolor="#FDE68A")
-            st.plotly_chart(fig_trend, **_W_CHART)
-
-    with col_right:
-        # Berth Status
-        berths_data = api_get("/cargo/berths") or {"berths": []}
-        berths = berths_data.get("berths", [])
-        if berths:
-            df_b = pd.DataFrame(berths)
-            occupied_pct = df_b["occupied"].mean() * 100
-            fig_berth = go.Figure(go.Bar(
-                x=df_b["berth_id"],
-                y=df_b["utilization_pct"],
-                marker_color=[GOLD if o else "#E5E7EB" for o in df_b["occupied"]],
-                text=df_b["commodity"].fillna("Free"),
-                textposition="outside",
-                textfont=dict(size=9),
-            ))
-            fig_berth.update_layout(**PLOTLY_THEME, height=260,
-                                     title=f"Berth Occupancy — {occupied_pct:.0f}% Utilized",
-                                     xaxis_title="Berth", yaxis_title="Utilization %")
-            fig_berth.update_yaxes(range=[0, 115], gridcolor="#FEF3C7")
-            st.plotly_chart(fig_berth, **_W_CHART)
-
-        # Cargo by Commodity Donut
-        if vessels:
-            comm_counts = df_v["commodity"].value_counts().reset_index()
-            comm_counts.columns = ["commodity", "count"]
-            fig_donut = px.pie(
-                comm_counts, names="commodity", values="count",
-                color="commodity", color_discrete_map=COMMODITY_COLORS,
-                title="Active Vessels by Commodity", hole=0.55,
-            )
-            fig_donut.update_layout(**PLOTLY_THEME, height=260,
-                                     legend=dict(orientation="h", y=-0.1, font=dict(size=10)))
-            fig_donut.update_traces(textposition="inside", textinfo="percent+label",
-                                     textfont_size=10)
-            st.plotly_chart(fig_donut, **_W_CHART)
-
-        # Port Events
-        st.markdown('<div class="panel"><div class="panel-title">Recent Port Events</div>', unsafe_allow_html=True)
-        evts = api_get("/executive/events") or {"events": []}
-        for e in evts.get("events", [])[:6]:
-            dot_class = f"event-dot-{e.get('type', 'system')}"
-            st.markdown(f"""
-            <div class="event-row">
-              <div class="event-time">{e['time']}</div>
-              <div class="event-dot {dot_class}"></div>
-              <div class="event-msg">{e['message']}</div>
-            </div>""", unsafe_allow_html=True)
-        st.markdown('</div>', unsafe_allow_html=True)
-
+        st.markdown("#### The month at a glance")
+        order_ = [("target", "Cargo target"), ("ranking", "Ministry ranking and ship turnaround"), ("alerts", "Delays needing attention"),
+                  ("waiting", "Why ships wait"), ("cargo", "Cargo signals"), ("customers", "Key customers"),
+                  ("countries", "Where our cargo comes from"), ("incentives", "Incentives")]
+        c1_, c2_ = st.columns(2)
+        for i_, (key_, title_) in enumerate(order_):
+            sec_ = cr_.get(key_)
+            col_ = c1_ if i_ % 2 == 0 else c2_
+            if not sec_ or (isinstance(sec_, dict) and sec_.get("available") is False):
+                col_.markdown(f'<div class="cr-c"><div class="h">{title_}</div><div class="p">Not available this month.</div></div>', unsafe_allow_html=True)
+                continue
+            extra_ = ""
+            if key_ == "alerts" and sec_.get("top"):
+                extra_ = "".join(f"<div class='p'>&bull; {html.escape(x['title'])}{' (still happening)' if x['ongoing'] else ''}</div>" for x in sec_["top"][:3])
+            if key_ == "cargo" and sec_.get("items"):
+                extra_ = "".join(f"<div class='p'>&bull; {html.escape(x.get('message') or str(x.get('commodity')))}</div>" for x in sec_["items"][:3])
+            col_.markdown(f'<div class="cr-c"><div class="h">{title_}</div><div class="p">{html.escape(sec_.get("plain", ""))}</div>{extra_}'
+                          f'<div class="d">Detail: {html.escape(sec_.get("tab", ""))} tab</div></div>', unsafe_allow_html=True)
+        if cr_.get("unavailable"):
+            st.caption("Not available this month: " + ", ".join(cr_["unavailable"]) + ".")
+        st.caption(cr_.get("note", ""))
     st.markdown('</div>', unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -1962,6 +1890,75 @@ with tabs[3]:
             st.plotly_chart(_layout(fig, 380, yaxis_title="Tonnes per month"), **_PLOT_KW)
             _src("NMPA monthly commodity-wise traffic statements")
 
+        with t_cust:
+            # Confirm customer names (Traffic): one list, biggest cargo first; nothing changes until an officer applies
+            nm_ = api_get("/incentive/customer-names") or {}
+            if nm_.get("items"):
+                _head("Confirm customer names",
+                      insight=(f"{nm_['decided']} of {nm_['total']} checked. The list starts with the names behind the most cargo, so a "
+                               f"few minutes cover most tonnes. Every customer figure depends on these names."),
+                      sub=nm_.get("rule", ""))
+                kinds_ = {"All": None, "Spelling merges": "spelling", "Company renames and mergers": "identity", "Possible matches": "candidate"}
+                f1, f2, f3 = st.columns([2, 1, 1])
+                kind_sel = f1.radio("Show", list(kinds_), horizontal=True, key="nm_kind")
+                pend_only = f2.checkbox("Not yet checked only", value=True, key="nm_pending")
+                who_nm = f3.text_input("Your name (demo mode only)", key="nm_by")
+                shown_ = [it for it in nm_["items"] if (kinds_[kind_sel] in (None, it["kind"])) and not (pend_only and it["decision"])][:10]
+                labels_ = {"same": "Same", "different": "Different", "not_sure": "Not sure"}
+                for it in shown_:
+                    e_ = it["evidence"]
+                    names_nm = " \u00b7 ".join(it["names"])
+                    ev_txt = (f"{e_.get('tonnes_12m', 0):,} t in the last 12 months \u00b7 {e_.get('ships', 0)} ship(s) \u00b7 "
+                              f"{e_.get('cargo', '') or 'cargo not stated'} \u00b7 {e_.get('months', '')}")
+                    if e_.get("other"):
+                        o_ = e_["other"]
+                        ev_txt += f"<br>Other name: {o_.get('tonnes_12m', 0):,} t \u00b7 {o_.get('ships', 0)} ship(s) \u00b7 {o_.get('cargo', '')}"
+                    st.markdown(f'<div style="font-size:14px;color:#1C1917;margin:0 0 10px 0;line-height:1.45"><b>{html.escape(it["question"])}</b><br>'
+                                f'Names: {html.escape(names_nm)}<br>{ev_txt}<br>'
+                                f'<span style="color:#6B7585">Basis: {html.escape(it["basis"])}'
+                                + (" (applied in the figures now)" if it["applied_now"] else "") + '</span>'
+                                + (f'<br><b>Recorded:</b> {labels_[it["decision"]["choice"]]} by {html.escape(it["decision"]["by"])}'
+                                   f' on {it["decision"]["at"][:10]}' + (" (applied)" if it["decision"].get("applied") else "")
+                                   if it["decision"] else "") + '</div>', unsafe_allow_html=True)
+                    d1, d2, d3 = st.columns([3, 3, 1])
+                    ch_nm = d1.radio("Decision", list(labels_), format_func=labels_.get, horizontal=True, key=f"nm_c_{it['id']}",
+                                     label_visibility="collapsed")
+                    keep_nm = (d2.selectbox("Count under", it["names"], index=len(it["names"]) - 1, key=f"nm_k_{it['id']}",
+                                            label_visibility="collapsed") if it["kind"] != "spelling" and ch_nm == "same" else "")
+                    if d3.button("Save", key=f"nm_s_{it['id']}"):
+                        try:
+                            r_ = requests.post(f"{API}/incentive/customer-names/decide", headers=_auth_headers(), timeout=60,
+                                               json={"item_id": it["id"], "choice": ch_nm, "keep_name": keep_nm, "by": who_nm})
+                            if r_.ok:
+                                st.rerun()
+                            else:
+                                st.error(r_.json().get("detail", r_.text) if r_.status_code != 403 else "Only Traffic can confirm customer names.")
+                        except requests.RequestException as e_:
+                            st.error(f"Could not reach the backend: {e_}")
+                if not shown_:
+                    st.success("Nothing left to check in this view.")
+                a1, a2 = st.columns(2)
+                if nm_.get("to_apply"):
+                    if a1.button(f"Apply {nm_['to_apply']} confirmed decision(s) to the figures", key="nm_apply", type="primary"):
+                        try:
+                            r_ = requests.post(f"{API}/incentive/customer-names/apply", headers=_auth_headers(), timeout=120,
+                                               json={"by": who_nm})
+                            if r_.ok:
+                                st.success(r_.json().get("message", "Applied."))
+                                st.rerun()
+                            else:
+                                st.error("Only Traffic can apply customer name decisions." if r_.status_code == 403 else r_.text)
+                        except requests.RequestException as e_:
+                            st.error(f"Could not reach the backend: {e_}")
+                else:
+                    a1.caption("No confirmed change waiting to be applied.")
+                csv_nm = pd.DataFrame([{"item": it["id"], "question": it["question"], "names": " | ".join(it["names"]),
+                                        "tonnes_last_12_months": it["evidence"].get("tonnes_12m", 0), "basis": it["basis"],
+                                        "decision (same / different / not sure)": "", "count under (name)": "", "checked by": ""}
+                                       for it in nm_["items"]]).to_csv(index=False)
+                a2.download_button("\u2913 Full list for NMPA to fill in (CSV)", csv_nm, file_name="customer_names_to_confirm.csv",
+                                   mime="text/csv", key="nm_csv")
+
         # ══ CARGO ══════════════════════════════════════════════════════════════
         with t_cargo:
             df_c = pd.DataFrame(trade_comm["commodities"])
@@ -2125,6 +2122,54 @@ with tabs[3]:
                                 'Port totals: ' + ", ".join(f"{fy} {mx['totals_tonnes'][fy] / 1e6:.1f} MMT" for fy in mx["financial_years"])
                                 + '.</div>', unsafe_allow_html=True)
 
+            # Ship size per cargo: tonnes per ship, latest 12 months against the 12 before
+            ss_ = api_get("/trade/ship-size", timeout=60)
+            if ss_ and ss_.get("available"):
+                _head("Ship size per cargo", sub=(f"Average tonnes per ship, {ss_['window_last12']} against {ss_['window_prev12']}. "
+                                                  "Bigger ships mean fewer, longer calls, deeper berths and longer berth time."),
+                      insight=ss_["headline"])
+                cs_ = sorted(ss_["cargos"], key=lambda r: r["change_pct"])
+                ylab_ = [r["label"] + (" *" if r["mixed"] else "") for r in cs_]
+                f_z = go.Figure()
+                for r_, y_ in zip(cs_, ylab_):
+                    f_z.add_scatter(x=[r_["size_prev12_t"], r_["size_last12_t"]], y=[y_, y_], mode="lines", showlegend=False, hoverinfo="skip",
+                                    line=dict(color="#0F766E" if r_["change_pct"] >= 5 else ("#B91C1C" if r_["change_pct"] <= -5 else "#94A3B8"), width=4))
+                f_z.add_scatter(x=[r_["size_prev12_t"] for r_ in cs_], y=ylab_, mode="markers", name=ss_["window_prev12"],
+                                marker=dict(color="#CBD5E1", size=10, line=dict(color="#64748B", width=1)),
+                                hovertemplate="%{y}: %{x:,.0f} t per ship<extra></extra>")
+                f_z.add_scatter(x=[r_["size_last12_t"] for r_ in cs_], y=ylab_, mode="markers+text", name=ss_["window_last12"],
+                                marker=dict(color="#1D4E89", size=11), text=[("0%" if abs(r_["change_pct"]) < 0.5 else f"{r_['change_pct']:+.0f}%") for r_ in cs_],
+                                textposition=["middle left" if r_["change_pct"] < 0 else "middle right" for r_ in cs_],
+                                hovertemplate="%{y}: %{x:,.0f} t per ship<extra></extra>", cliponaxis=False)
+                _layout(f_z, 130 + 30 * len(cs_), xaxis_title="tonnes per ship (log scale)", hovermode="closest",
+                        yaxis=dict(automargin=True, tickfont=dict(color=MUTED)), margin=dict(l=10, r=40, t=50, b=50),
+                        xaxis=dict(type="log", showgrid=True, gridcolor=GRID, tickfont=dict(color=MUTED),
+                                   tickvals=[5000, 10000, 20000, 50000, 100000], ticktext=["5,000", "10,000", "20,000", "50,000", "100,000"],
+                                   title=dict(text="tonnes per ship (log scale)", font=dict(size=12, color=MUTED))),
+                        legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, title_text=""))
+                st.plotly_chart(f_z, **_W_CHART, config={"displayModeBar": False}, key="ti_ship_size")
+                st.caption("Grey dot: the 12 months before; blue dot: the latest 12 months. Green line: ships at least 5% bigger; red: at least "
+                           "5% smaller. * Mixed category: its average moves when what it contains changes.")
+                pick_ = st.selectbox("Month by month for one cargo", [r["label"] for r in ss_["cargos"]], key="ti_ss_pick")
+                r_ = next(r for r in ss_["cargos"] if r["label"] == pick_)
+                mo_ = pd.DataFrame(r_["monthly"])
+                mo_["d"] = pd.to_datetime(mo_.month + "-01")
+                mo_ = mo_.set_index("d").asfreq("MS")
+                roll_ = mo_.tonnes.rolling(12, min_periods=9).sum() / mo_.ships.rolling(12, min_periods=9).sum()
+                f_m = go.Figure()
+                f_m.add_scatter(x=mo_.index, y=mo_.size_t, mode="markers", name="each month", marker=dict(color="#94A3B8", size=6),
+                                hovertemplate="%{x|%b %Y}: %{y:,.0f} t per ship<extra></extra>")
+                f_m.add_scatter(x=roll_.index, y=roll_, mode="lines", name="12-month average", line=dict(color="#1D4E89", width=3),
+                                connectgaps=False, hovertemplate="%{x|%b %Y}: %{y:,.0f} t per ship (12 months)<extra></extra>")
+                _layout(f_m, 300, yaxis_title="tonnes per ship", hovermode="closest", margin=dict(l=10, r=10, t=40, b=30),
+                        legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, title_text=""))
+                f_m.update_yaxes(automargin=True, tickformat=",.0f")
+                st.plotly_chart(f_m, **_W_CHART, config={"displayModeBar": False}, key="ti_ship_size_month")
+                st.caption(("Gaps are months with no statement in the files held (" + ", ".join(sorted({m[:4] for m in ss_["missing_months"]})) + "). ")
+                           if ss_["missing_months"] else "")
+                st.markdown('<div class="ti-s">' + html.escape(ss_["notes"]) + "</div>", unsafe_allow_html=True)
+                _src(ss_["source"])
+
             msr = api_get("/trade/market-share")
             if msr and msr.get("available"):
                 opp = [o["cargo"] for o in msr["opportunities"]]
@@ -2254,6 +2299,68 @@ with tabs[3]:
                                     'figures are on a different basis from the monthly reports, so compare ports within this table '
                                     'rather than with the figures above.</div>', unsafe_allow_html=True)
                         _src(pc["source"])
+
+            # Where our cargo comes from and goes to (partner countries, Ministry annual statistics)
+            co = api_get("/trade/countries", timeout=30)
+            if co and co.get("directions"):
+                _head("Where our cargo comes from and goes to",
+                      sub=(f"Overseas cargo by partner country, {co['year']}, in thousand tonnes: the Ministry's latest annual figures. "
+                           "For each cargo: the main countries, how much NMPA depends on one of them, and other countries that already "
+                           "trade the same cargo through India's major ports."),
+                      insight=co["headline"])
+                dsel = st.radio("Direction", ["Imports (unloaded)", "Exports (loaded)"], horizontal=True, key="ti_cty_dir",
+                                label_visibility="collapsed")
+                is_imp = dsel.startswith("Imports")
+                dv = co["directions"].get("import (unloaded)" if is_imp else "export (loaded)", {})
+                ts_ = dv.get("top_split", {})
+                if ts_.get("countries"):
+                    pal = ["#1D4E89", "#B45309", "#0F766E", "#7C3AED", "#BE123C", "#0369A1", "#A16207", "#4D7C0F", "#64748B", "#C2410C",
+                           "#0E7490", "#9333EA", "#15803D", "#B91C1C", "#475569"]
+                    f_c = go.Figure()
+                    for gi_, g_ in enumerate(ts_["groups"]):
+                        vals_ = [row[gi_] for row in ts_["values"]]
+                        if sum(vals_) > 0:
+                            f_c.add_bar(y=ts_["countries"], x=vals_, name=g_, orientation="h", marker_color=pal[gi_ % len(pal)],
+                                        hovertemplate=f"{g_}: %{{x:,.0f}} thousand t<extra></extra>")
+                    _layout(f_c, 170 + 30 * len(ts_["countries"]), xaxis_title="thousand tonnes, 2024-25", barmode="stack",
+                            hovermode="closest", yaxis=dict(autorange="reversed", tickfont=dict(color=MUTED), automargin=True),
+                            margin=dict(l=10, r=10, t=70, b=50), legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0,
+                                                                             title_text="", font=dict(size=11.5)))
+                    st.markdown(f"**{'Where imports come from' if is_imp else 'Where exports go'}: the 12 largest partner countries**")
+                    st.plotly_chart(f_c, **_W_CHART, config={"displayModeBar": False}, key="ti_cty_top")
+                    st.caption(f"NMPA {('imported' if is_imp else 'exported')} {dv['nmpa_total_kt']:,.0f} thousand tonnes overseas with "
+                               f"{dv['countries']} countries in 2024-25. A further {dv['other_countries_kt']:,.0f} thousand tonnes are printed "
+                               "only as 'other countries' in the publication.")
+                cg_ = [c for c in dv.get("cargos", []) if c["nmpa_kt"] >= 100 and c["lead_country"]]
+                if cg_:
+                    cg_ = sorted(cg_, key=lambda c: c["lead_share_pct"])
+                    col_ = {"high": "#B91C1C", "medium": "#D97706", "low": "#0F766E"}
+                    f_d = go.Figure(go.Bar(
+                        x=[c["lead_share_pct"] for c in cg_], y=[f"{c['cargo_group']} ({c['nmpa_kt']:,.0f})" for c in cg_], orientation="h",
+                        marker_color=[col_[c["dependence"]] for c in cg_], cliponaxis=False,
+                        text=[f"{c['lead_country']} {c['lead_share_pct']:.0f}%" for c in cg_], textposition="outside",
+                        hovertemplate="%{y}: %{x:.0f}% from one country<extra></extra>"))
+                    f_d.add_vline(x=50, line_dash="dot", line_color="#B91C1C", annotation_text="half from one country", annotation_position="top")
+                    _layout(f_d, 130 + 34 * len(cg_), xaxis_title="share of the cargo from its largest partner country, %",
+                            hovermode="closest", yaxis=dict(automargin=True, tickfont=dict(color=MUTED)), margin=dict(l=10, r=10, t=30, b=50),
+                            xaxis=dict(range=[0, 118], showgrid=False, tickfont=dict(color=MUTED),
+                                                            title=dict(text="share of the cargo from its largest partner country, %",
+                                                                       font=dict(size=12, color=MUTED))))
+                    st.markdown(f"**How much each cargo depends on one country** (cargo, thousand tonnes)")
+                    st.plotly_chart(f_d, **_W_CHART, config={"displayModeBar": False}, key="ti_cty_dep")
+                    st.caption("Red: half or more from one country (a disruption there would hit this cargo hard). Amber: 30 to 50%. "
+                               "Green: spread across countries.")
+                    other_lbl = ("Other countries already supplying India's major ports (possible backup sources)" if is_imp
+                                 else "Other countries buying this cargo from India's major ports (markets to win)")
+                    rows_ = [{"Cargo": c["cargo_group"], "NMPA, thousand t": round(c["nmpa_kt"]),
+                              "Main partner countries": "; ".join(f"{t['country']} {t['share_pct']:.0f}%" for t in c["top3"]),
+                              other_lbl: "; ".join(f"{b['country']} ({b['all_major_ports_kt']:,.0f} kt to major ports, "
+                                                   f"{b['nmpa_share_of_country_pct']:.0f}% via NMPA)" for b in c["backups"][:4]) or "none above 100 kt"}
+                             for c in sorted(cg_, key=lambda c: -c["nmpa_kt"])]
+                    _tdetail(pd.DataFrame(rows_), hide_index=True, width="stretch")
+                notes_ = [co["limits"]] + [f"Doubtful value: {d_['note']}" for d_ in co.get("doubtful", [])]
+                st.markdown('<div class="ti-s">' + " ".join(html.escape(n_) for n_ in notes_) + "</div>", unsafe_allow_html=True)
+                _src(co["source"])
 
             if sp and sp.get("available"):
                 fam = [f for f in sp["families"] if f["direction_known"] and f["ships"] >= 8]
@@ -2484,6 +2591,59 @@ with tabs[3]:
                     fig.update_xaxes(type="linear", showgrid=True, gridcolor=GRID)
                     fig.update_yaxes(autorange="reversed", showgrid=False, automargin=True)
                     st.plotly_chart(fig, **_PLOT_KW)
+
+                # Official figures from NMPA: who each cargo is handled for (berth-wise statistics shared by NMPA)
+                oc = api_get("/trade/official-customers", timeout=90)
+                if oc and oc.get("available"):
+                    _head(f"Official figures from NMPA: who each cargo is handled for ({oc['year']})",
+                          sub=(f"NMPA's own berth-wise statistics for {oc['year']} (shared by NMPA, not a public document), next to the "
+                               "estimates above from the daily vessel reports. Million tonnes."),
+                          insight=oc["headline"])
+                    pal_ = {"Crude oil": "#1D4E89", "POL products": "#0369A1", "LPG": "#BE123C", "Coal and coke": "#475569", "Iron ore": "#B45309",
+                            "Limestone": "#A16207", "Cement": "#0F766E", "Containers": "#7C3AED", "Liquid chemicals": "#C2410C"}
+                    pt_ = oc["parties"]
+                    f_p = go.Figure()
+                    groups_ = sorted({c["cargo_group"] for p_ in pt_ for c in p_["cargo"]}, key=lambda g: list(pal_).index(g) if g in pal_ else 99)
+                    for g_ in groups_:
+                        f_p.add_bar(y=[p_["party"] for p_ in pt_], x=[next((c["tonnes"] for c in p_["cargo"] if c["cargo_group"] == g_), 0) / 1e6 for p_ in pt_],
+                                    name=g_, orientation="h", marker_color=pal_.get(g_, "#94A3B8"),
+                                    hovertemplate=f"{g_}: %{{x:.2f}} MT<extra></extra>")
+                    _layout(f_p, 150 + 30 * len(pt_), xaxis_title="million tonnes handled, 2025-26", barmode="stack", hovermode="closest",
+                            yaxis=dict(autorange="reversed", automargin=True, tickfont=dict(color=MUTED)), margin=dict(l=10, r=10, t=60, b=50),
+                            legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, title_text="", font=dict(size=11.5)))
+                    st.markdown("**Tonnes by named party**")
+                    st.plotly_chart(f_p, **_W_CHART, config={"displayModeBar": False}, key="ti_oc_parties")
+                    st.caption(f"{oc['named_share_pct']:.0f}% of the port's {oc['total_tonnes'] / 1e6:.2f} million tonnes is attributed to a named party "
+                               "in NMPA's statement; the rest (edible oil, fertiliser, chemicals, containers and others) is not attributed to anyone.")
+                    main_ = [c for c in oc["cargos"] if c["tonnes"] >= 300_000 and any(x["party"] != "Not named in the statement" for x in c["parties"])]
+                    if main_:
+                        f_s = go.Figure()
+                        _pcol = {"MRPL": "#1D4E89", "IOCL": "#0369A1", "MCTPL": "#475569", "UPCL": "#94A3B8", "KIOCL": "#B45309", "HPCL": "#BE123C",
+                                 "TOTAL GAZ": "#E11D48", "SCL": "#FB7185", "JSW": "#A16207", "AMBUJA": "#0F766E", "ULTRATECH": "#14B8A6"}
+                        for c in main_:
+                            for x in c["parties"]:
+                                nn_ = x["party"] == "Not named in the statement"
+                                f_s.add_bar(y=[c["cargo_group"]], x=[x["share_pct"]], orientation="h", name=("Not named" if nn_ else x["party"]),
+                                            marker_color="#E2E8F0" if nn_ else _pcol.get(x["party"], "#94A3B8"), showlegend=False, text=f"{'not named' if nn_ else x['party']} {x['share_pct']:.0f}%"
+                                            if x["share_pct"] >= 7 else "", textposition="inside", insidetextanchor="middle",
+                                            hovertemplate=f"{c['cargo_group']}: {x['party']} {x['share_pct']:.1f}%<extra></extra>")
+                        _layout(f_s, 110 + 40 * len(main_), xaxis_title="share of the cargo, %", barmode="stack", hovermode="closest",
+                                yaxis=dict(autorange="reversed", automargin=True, tickfont=dict(color=MUTED)), margin=dict(l=10, r=10, t=20, b=50),
+                                xaxis=dict(range=[0, 100], showgrid=False, tickfont=dict(color=MUTED),
+                                           title=dict(text="share of the cargo, %", font=dict(size=12, color=MUTED))))
+                        st.markdown("**How much each cargo depends on one customer**")
+                        st.plotly_chart(f_s, **_W_CHART, config={"displayModeBar": False}, key="ti_oc_share")
+                        st.caption("When one party handles most of a cargo, that cargo depends on one relationship: losing it means losing the cargo.")
+                    cmp_ = [c for c in oc.get("compare", []) if c.get("cargo_group") not in (None, "-")]
+                    if cmp_:
+                        st.markdown("**NMPA's statement against the daily vessel reports**")
+                        _tdetail(pd.DataFrame([{"Cargo": c["cargo_group"], f"NMPA statement ({oc['year']})": ", ".join(c["official_named"]),
+                                                f"Daily vessel reports ({c['daily_reports_period']})": ", ".join(c["daily_reports_top"]),
+                                                "What it means": c["reading"]} for c in cmp_]), hide_index=True, width="stretch")
+                    st.markdown('<div class="ti-s">' + html.escape(oc["note"]) + " Roles of MCTPL and UPCL: " + html.escape(oc["roles_source"])
+                                + ". This is data shared by NMPA: kept out of the public code repository; ask NMPA before using it outside the platform.</div>",
+                                unsafe_allow_html=True)
+                    _src(oc["source"])
 
                 _head("Customer list", sub="Tick a customer to open their details below. Search or use the status buttons to narrow the list; "
                                           "click a column title to sort. Hover over a column title to see what it means.")
@@ -2722,6 +2882,20 @@ with tabs[3]:
                         "With a named customer": st.column_config.NumberColumn(format="%.0f%%")})
             if sp and sp.get("available"):
                 st.markdown("**Foreign vs coastal estimate:** " + sp["validation_against_ministry"]["verdict"])
+            sc_ = api_get("/trade/statement-check", timeout=60)
+            if sc_ and sc_.get("available"):
+                for c_ in sc_["checks"]:
+                    st.markdown(f"**Against NMPA's own statement ({c_['statement']}):** {c_['verdict']}")
+                    rows_ = ([{"Part": "Cargo lines", "What is compared": k, "Identical": f"{v} of {c_['cargo']['lines']}"} for k, v in c_["cargo"]["fields_identical"].items()]
+                             + [{"Part": "Container lines", "What is compared": k, "Identical": f"{v} of {c_['containers']['lines']}"}
+                                for k, v in c_["containers"]["fields_identical"].items()])
+                    _tdetail(pd.DataFrame(rows_), hide_index=True, width="stretch")
+                    if c_["cargo"]["differences"]:
+                        _tdetail(pd.DataFrame(c_["cargo"]["differences"]), hide_index=True, width="stretch")
+                    if c_["containers"]["only_statement_note"]:
+                        st.caption(c_["containers"]["only_statement_note"])
+                st.caption("How two columns of the monthly cargo file are read: "
+                           + "; ".join(f"{k} = {v}" for k, v in sc_["column_meaning"].items()) + ". " + sc_["source"] + ".")
             dq = trade_sum["data_quality"]
             xc = dq["prior_year_crosscheck"]
             st.markdown(f"**Monthly statements:** {dq['months_with_data']} of {dq['months_in_span']} months from "
@@ -2753,159 +2927,125 @@ with tabs[3]:
                                            file_name="nmpa_customer_names_to_confirm.csv", mime="text/csv", key="ti_names")
                 except requests.RequestException:
                     pass
-                with st.expander("Customer names that need confirming"):
-                    st.markdown(f"{nr['alias_rows']} spellings are merged by `data/customer_aliases.csv`; "
-                                f"{nr['names_used_as_written']} names are used exactly as written. {nr['note']}")
-                    st.markdown(", ".join(nr["examples_used_as_written"]))
 
     st.markdown('</div>', unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# TAB 5 — ANOMALY DETECTION
+# TAB 5 — ANOMALY DETECTION: ALERTS AND DELAY EXPLANATIONS (real NMPA data)
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[4]:
     st.markdown('<div class="ys-content">', unsafe_allow_html=True)
-    st.markdown("""
-    <div class="sec-header">
-      <span class="sec-title">Cargo Anomaly & Risk Intelligence</span>
-      <span class="sec-tag">Module 4 — Risk & Anomaly Engine</span>
-      <div class="sec-sub">Multi-algorithm detection of cargo volume surges, volume decline anomalies, commodity movement deviations, and operational disruptions.</div>
-    </div>
-    
-    <!-- Severity Scale Indicator -->
-    <div style="background: #FFFDF9; border: 1px solid #F3E8D6; border-radius: 10px; padding: 12px 18px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.02);">
-      <div style="font-size: 13px; font-weight: 700; color: #1C1917;">Cargo Risk Severity Progression:</div>
-      <div style="display: flex; gap: 12px; font-size: 12px; font-weight: 700; flex-wrap: wrap;">
-        <span style="background: #F0FDF4; color: #059669; border: 1px solid #DCFCE7; padding: 4px 12px; border-radius: 12px;">● Normal Operation</span>
-        <span style="background: #EFF6FF; color: #2563EB; border: 1px solid #DBEAFE; padding: 4px 12px; border-radius: 12px;">▲ Low / Medium Risk</span>
-        <span style="background: #FFFBEB; color: #D97706; border: 1px solid #FEF3C7; padding: 4px 12px; border-radius: 12px;">▲ High Risk Warning</span>
-        <span style="background: #FEF2F2; color: #DC2626; border: 1px solid #FEE2E2; padding: 4px 12px; border-radius: 12px;">⚡ Critical Anomaly</span>
-      </div>
-    </div>
-    """, unsafe_allow_html=True)
+    st.markdown("### Alerts and delay explanations")
+    st.markdown("<div style='font-size:14px;color:#44403C;max-width:980px'>Ships that waited or stayed much longer than similar ships, "
+                "departures that slipped, customers whose cargo was not ready, and berths with queues. (Falling or rising cargo is in "
+                "Trade Intelligence's Action list.) Every alert "
+                "compares like with like (same cargo, same berth), gives the reason written in NMPA's own daily report, and says what to "
+                "check. The rules are simple and written below, so any alert can be explained to the Ministry.</div>", unsafe_allow_html=True)
+    al = api_get("/alerts/summary")
+    wb = api_get("/alerts/waiting")
+    if not al:
+        st.warning("The alerts could not be loaded from the backend.")
+    else:
+        def _al_fig(fig, height, xtitle=None, ytitle=None, legend=True):
+            fig.update_layout(height=height, plot_bgcolor="white", paper_bgcolor="white", font=dict(size=12, color="#44403C"),
+                              margin=dict(l=10, r=40, t=30, b=30), showlegend=legend, bargap=0.25,
+                              legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0))
+            if xtitle: fig.update_xaxes(title=xtitle)
+            if ytitle: fig.update_yaxes(title=ytitle)
+            fig.update_xaxes(gridcolor="#EEEEEE", automargin=True); fig.update_yaxes(automargin=True)
+            return fig
+        _SEV = {"high": ("High", "#B91C1C", "#FEF2F2"), "medium": ("Medium", "#B45309", "#FFFBEB"),
+                "info": ("Note", "#1D4E89", "#EFF6FF"), "check": ("Check the record", "#57534E", "#F5F5F4")}
+        A = al["alerts"]; cnt = al["counts"]
+        st.markdown("<style>.al-t{border:1px solid #E7E5E4;border-radius:10px;padding:10px 14px;background:#fff;border-top:4px solid #94A3B8}"
+                    ".al-t .l{font-size:12.5px;color:#57534E}.al-t .v{font-size:26px;font-weight:750;color:#1C1917}"
+                    ".al-t .s{font-size:12px;color:#57534E}</style>", unsafe_allow_html=True)
+        k1, k2, k3, k4, k5 = st.columns(5)
+        ongoing_n = sum(1 for a in A if a["ongoing"])
+        for col_, lab_, val_, sub_, colr in (
+                (k1, "High", cnt.get("high", 0), f"last {al['window_days']} days", "#B91C1C"),
+                (k2, "Medium", cnt.get("medium", 0), f"last {al['window_days']} days", "#B45309"),
+                (k3, "Still happening", ongoing_n, f"in the report of {al['as_of']}", "#1D4E89"),
+                (k4, "Records to check", cnt.get("check", 0), "figures that look wrong", "#57534E"),
+                (k5, "Waiting on the customer's side", f"{(wb or {}).get('share_customer_side_pct') or 0:.0f}%",
+                 f"of {(wb or {}).get('ship_days', 0):,.0f} ship-days waited; berth not free {(wb or {}).get('share_port_side_pct') or 0:.0f}%", "#0F766E")):
+            col_.markdown(f'<div class="al-t" style="border-top-color:{colr}"><div class="l">{lab_}</div><div class="v">{val_}</div>'
+                          f'<div class="s">{sub_}</div></div>', unsafe_allow_html=True)
 
-    anom_data = api_get("/anomaly/events") or {"events": []}
-    hist_data = api_get("/anomaly/history") or {"history": {}}
-    anom_events = anom_data.get("events", [])
-    anom_hist = hist_data.get("history", {})
+        st.markdown("#### 1. Alerts needing attention")
+        f1, f2, f3 = st.columns([2, 2, 1])
+        types_ = sorted({a["label"] for a in A})
+        pick_t = f1.multiselect("Type", types_, default=types_, key="al_types")
+        pick_s = f2.multiselect("Severity", ["High", "Medium", "Note", "Check the record"], default=["High", "Medium", "Note", "Check the record"], key="al_sev")
+        only_now = f3.checkbox("Only still happening", key="al_now")
+        sev_name = {k: v[0] for k, v in _SEV.items()}
+        shown = [a for a in A if a["label"] in pick_t and sev_name.get(a["severity"]) in pick_s and (a["ongoing"] or not only_now)]
+        st.caption(f"{len(shown)} of {len(A)} alerts, newest and most serious first. Report data up to {al['as_of']}.")
+        for a in shown[:25]:
+            nm_, fg, bg = _SEV.get(a["severity"], ("", "#57534E", "#F5F5F4"))
+            who = " | ".join(x for x in (f"Customer: {a['customer']}" if a["customer"] and a["customer"] != "Not stated" else "",
+                                         f"Agent: {a['agent']}" if a["agent"] else "", f"Berth {a['berth']}" if a["berth"] else "",
+                                         f"Reason in the report: {a['reason']}" if a["reason"] else "") if x)
+            st.markdown(
+                f"<div style='border-left:5px solid {fg};background:{bg};border-radius:6px;padding:9px 14px;margin:6px 0'>"
+                f"<div style='font-size:12px;color:{fg};font-weight:700'>{html.escape(nm_)} · {html.escape(a['label'])} · {html.escape(a['date'])}"
+                f"{' · STILL HAPPENING' if a['ongoing'] else ''}</div>"
+                f"<div style='font-size:15px;font-weight:650;color:#1C1917;margin-top:2px'>{html.escape(a['title'])}</div>"
+                f"<div style='font-size:13px;color:#44403C;margin-top:2px'>{html.escape(a['detail'])}</div>"
+                + (f"<div style='font-size:12.5px;color:#57534E;margin-top:3px'>{html.escape(who)}</div>" if who else "")
+                + f"<div style='font-size:12.5px;color:#1C1917;margin-top:3px'><b>What to check:</b> {html.escape(a['what_to_check'])}</div>"
+                f"<div style='font-size:11.5px;color:#78716C;margin-top:2px'>Source: {html.escape(a['source'])}</div></div>",
+                unsafe_allow_html=True)
+        if len(shown) > 25:
+            st.caption(f"Showing the first 25; all {len(shown)} are in the table below.")
+        with st.expander("See all alerts as a table"):
+            if shown:
+                tdf = pd.DataFrame(shown)[["date", "severity", "label", "title", "reason", "customer", "agent", "berth", "what_to_check", "source"]]
+                st.dataframe(tdf, hide_index=True, **_W_DF)
 
-    c1, c2, c3, c4 = st.columns(4)
-    sev_counts = {}
-    for e in anom_events:
-        sev_counts[e["severity"]] = sev_counts.get(e["severity"], 0) + 1
-    c1.metric("Critical Anomalies", sev_counts.get("Critical", 0))
-    c2.metric("High Severity", sev_counts.get("High", 0))
-    c3.metric("Medium Severity", sev_counts.get("Medium", 0))
-    c4.metric("Low Severity", sev_counts.get("Low", 0))
+        if wb:
+            st.markdown("#### 2. Why ships wait, month by month")
+            bm = pd.DataFrame(wb["by_month"])
+            colors = {"Receiver / shipper / vessel not ready": "#B45309", "No berth free": "#1D4E89", "Ship not ready": "#78716C", "Other / not stated": "#CBD5E1"}
+            names = {"Receiver / shipper / vessel not ready": "Customer not ready (cargo or documents)", "No berth free": "No berth free (port side)",
+                     "Ship not ready": "Ship not ready", "Other / not stated": "Other or not stated"}
+            fw = go.Figure()
+            for b in [x for x in colors if x in bm.columns]:
+                fw.add_bar(x=bm["month"], y=bm[b], name=names[b], marker_color=colors[b], hovertemplate="%{x}: %{y:.0f} ship-days<extra></extra>")
+            fw.update_layout(barmode="stack")
+            _al_fig(fw, 360, ytitle="ship-days waited")
+            st.plotly_chart(fw, **_W_CHART, config={"displayModeBar": False}, key="al_why_wait")
+            st.caption(f"{wb['events']} waits of cargo ships, {wb['ship_days']:,.0f} ship-days, {wb['period']['from']} to {wb['period']['to']}. "
+                       f"{wb['excluded_non_cargo']} non-cargo calls (tugs alone, court arrest, sea trials, de-slopping) are left out. "
+                       "The first and last months are partial. Many early reports (Sep to Oct 2025) left the reason blank (grey). "
+                       "Counts only ships that waited, so it is not comparable with NMPA's official average waiting, which counts every ship. "
+                       f"Source: {wb['source']}.")
 
-    st.markdown("<br>", unsafe_allow_html=True)
-    col_l, col_r = st.columns([2, 3])
+            st.markdown("#### 3. Whose unreadiness costs the most waiting")
+            cu = pd.DataFrame(wb["customers"])
+            if len(cu):
+                cu = cu.head(10).iloc[::-1]
+                fc = go.Figure(go.Bar(x=cu.ship_days, y=cu.customer, orientation="h", marker_color="#B45309", cliponaxis=False,
+                                      text=[f"{d:,.0f} ship-days, {s} ship{'s' if s != 1 else ''}" for d, s in zip(cu.ship_days, cu.ships)], textposition="outside",
+                                      hovertemplate="%{y}: %{x:.0f} ship-days<extra></extra>"))
+                _al_fig(fc, 90 + 30 * len(cu), xtitle="ship-days waited because cargo or documents were not ready", legend=False)
+                fc.update_xaxes(range=[0, float(cu.ship_days.max()) * 1.35])
+                st.plotly_chart(fc, **_W_CHART, config={"displayModeBar": False}, key="al_customers")
+                st.caption("Since September 2025. This waiting counts against the port's turnaround and its Ministry ranking even though the cause "
+                           "is on the customer's side; the Incentive Engine's 'rebate only when ready' design is one way to change it. "
+                           "Customer names are matched with the confirmed name list (Customers & cargo).")
 
-    with col_l:
-        st.markdown('<div class="panel"><div class="panel-title">Active Anomaly Events</div>', unsafe_allow_html=True)
-        for ev in anom_events:
-            sev = ev["severity"]
-            css_cls = f"alert-{sev.lower()}"
-            badge_cls = f"badge-{sev[:4].lower()}"
-            ts_str = ev["timestamp"][:16].replace("T", "  ")
-            st.markdown(f"""
-            <div class="alert-card {css_cls}">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-                <div class="alert-title">{ev['event_id']} — {ev['type']}</div>
-                <span class="badge {badge_cls}">{sev}</span>
-              </div>
-              <div class="alert-desc">{ev['description']}</div>
-              <div class="alert-meta">
-                <span><b>Commodity:</b> {ev['commodity']}</span>
-                <span><b>Algorithm:</b> {ev['algorithm']}</span>
-                <span><b>Confidence:</b> {int(ev['confidence']*100)}%</span>
-                <span><b>Time:</b> {ts_str}</span>
-              </div>
-              <div style="margin-top:8px;font-size:11px;color:#92400E;background:rgba(245,158,11,0.08);padding:6px 10px;border-radius:6px;">
-                <b>Action:</b> {ev['recommended_action']}
-              </div>
-            </div>""", unsafe_allow_html=True)
-        st.markdown('</div>', unsafe_allow_html=True)
-
-    with col_r:
-        if anom_hist:
-            fig_hist = go.Figure()
-            sev_order = ["Critical", "High", "Medium", "Low"]
-            sev_colors_list = ["#DC2626", "#D97706", "#2563EB", "#059669"]
-            dates = []
-            for sev, color in zip(sev_order, sev_colors_list):
-                if sev in anom_hist:
-                    dates = anom_hist[sev]["dates"]
-                    fig_hist.add_trace(go.Bar(
-                        x=dates, y=anom_hist[sev]["counts"],
-                        name=sev, marker_color=color, opacity=0.85
-                    ))
-            fig_hist.update_layout(**PLOTLY_THEME, height=300, barmode="stack",
-                                    title="30-Day Anomaly Frequency by Severity",
-                                    xaxis_title="Date", yaxis_title="Event Count",
-                                    legend=dict(orientation="h", y=-0.2))
-            st.plotly_chart(fig_hist, **_W_CHART)
-
-        # Algorithm Legend
-        st.markdown("""
-        <div class="panel">
-          <div class="panel-title">Detection Algorithms</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-            <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:12px;">
-              <div style="display:flex;justify-content:space-between;"><span style="font-weight:700;font-size:13px;color:#166534;">Isolation Forest</span><span style="font-size:9px;font-weight:800;color:#166534;background:#DCFCE7;padding:2px 6px;border-radius:8px;">ACTIVE — scikit-learn</span></div>
-              <div style="font-size:11px;color:#78716C;margin-top:4px;">Trained live on data/port_cargo_monthly.csv — flags real outlier months per commodity, not simulated.</div>
-            </div>
-            <div style="background:#F5F5F4;border:1px solid #E7E5E4;border-radius:8px;padding:12px;">
-              <div style="display:flex;justify-content:space-between;"><span style="font-weight:700;font-size:13px;color:#78716C;">LSTM Anomaly Detection</span><span style="font-size:9px;font-weight:800;color:#78716C;background:#E7E5E4;padding:2px 6px;border-radius:8px;">ROADMAP</span></div>
-              <div style="font-size:11px;color:#A8A29E;margin-top:4px;">Not yet implemented — would need daily/hourly sequence data, not present in the monthly dataset.</div>
-            </div>
-            <div style="background:#F5F5F4;border:1px solid #E7E5E4;border-radius:8px;padding:12px;">
-              <div style="display:flex;justify-content:space-between;"><span style="font-weight:700;font-size:13px;color:#78716C;">Autoencoder</span><span style="font-size:9px;font-weight:800;color:#78716C;background:#E7E5E4;padding:2px 6px;border-radius:8px;">ROADMAP</span></div>
-              <div style="font-size:11px;color:#A8A29E;margin-top:4px;">Not yet implemented.</div>
-            </div>
-            <div style="background:#F5F5F4;border:1px solid #E7E5E4;border-radius:8px;padding:12px;">
-              <div style="display:flex;justify-content:space-between;"><span style="font-weight:700;font-size:13px;color:#78716C;">Transformer Detector</span><span style="font-size:9px;font-weight:800;color:#78716C;background:#E7E5E4;padding:2px 6px;border-radius:8px;">ROADMAP</span></div>
-              <div style="font-size:11px;color:#A8A29E;margin-top:4px;">Not yet implemented.</div>
-            </div>
-          </div>
-        </div>""", unsafe_allow_html=True)
-
-    # ── Congestion Risk Classifier (RandomForestClassifier, real ML) ──
-    st.markdown("---")
-    cong = api_get("/forecast/congestion") or {}
-    if cong.get("engine"):
-        st.markdown('<div class="panel"><div class="panel-title">Port Congestion Risk Classifier (ML)</div>', unsafe_allow_html=True)
-        st.markdown(
-            f"<div style='font-size:12px;color:#78716C;margin-bottom:12px;'>{cong.get('model', '')} — "
-            f"backtested accuracy <b>{cong.get('model_accuracy_pct', 0)}%</b> "
-            f"(F1 {cong.get('model_f1_macro', 0)}) on held-out months from data/port_cargo_monthly.csv.</div>",
-            unsafe_allow_html=True
-        )
-        cc1, cc2, cc3 = st.columns(3)
-        cc1.metric("Current Risk Level", cong.get("risk_level", "—").upper(), f"Score {cong.get('current_risk_score', 0)}/10")
-        cc2.metric("Anomalies (last 3 real months)", cong.get("anomalies_detected", 0))
-        cc3.metric("Peak Risk Month (forecast)", cong.get("peak_congestion_month", "—"), f"Score {cong.get('peak_congestion_score', 0)}/10")
-
-        traj = cong.get("forecast_risk_trajectory", [])
-        if traj:
-            fig_cong = go.Figure(go.Bar(
-                x=[t["month"] for t in traj], y=[t["risk_score"] for t in traj],
-                marker_color=[{"HIGH": "#DC2626", "MODERATE": "#D97706", "LOW": "#059669"}.get(t["risk_tier"], "#78716C") for t in traj],
-                text=[t["risk_tier"] for t in traj], textposition="outside",
-            ))
-            fig_cong.update_layout(**PLOTLY_THEME, height=260, title="Projected Congestion Risk (chained from cargo forecast)",
-                                    xaxis_title="Month", yaxis_title="Risk Score (0-10)")
-            fig_cong.update_xaxes(type="category")  # "2026-08" etc. are month labels, not a continuous date axis
-            fig_cong.update_yaxes(range=[0, 11])
-            st.plotly_chart(fig_cong, **_W_CHART)
-
-        prs = cong.get("port_risk_scores", {})
-        if prs:
-            st.markdown("<div style='font-size:12px;color:#78716C;margin-top:4px;'><b>Per-facility risk (data-derived vessel percentile):</b> "
-                        + " &nbsp;|&nbsp; ".join(f"{k.replace('_',' ')}: {v}/10" for k, v in prs.items())
-                        + "</div>", unsafe_allow_html=True)
-        st.markdown('</div>', unsafe_allow_html=True)
-
+        with st.expander("The rules behind each alert, and the limits"):
+            st.markdown("\n".join(f"- **{al['labels'][k]}:** {v}" for k, v in al["rules"].items()))
+            st.markdown(
+                "- **Like with like:** a wait is compared with ships of the same cargo; a stay with the same cargo at the same berth "
+                "(or the same cargo at any berth when a berth has fewer than 8 confirmed stays). Only confirmed stays (ship seen sailing) set what is usual.\n"
+                "- **Reasons are NMPA's own words** from the daily report, grouped into: customer not ready, no berth free, ship not ready, other. "
+                "The alerts never claim a deeper cause than the report gives.\n"
+                "- **Data:** NMPA daily vessel position reports from September 2025 (about 14 months, so 'usual' will firm up as reports are added); "
+                "waits use the same rules as Trade Intelligence, so both pages agree.\n"
+                "- **Not yet checked against NMPA's own records:** NMPA asked for the alerts to be validated on August to October data from its "
+                "systems; that needs the records requested from NMPA.")
     st.markdown('</div>', unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -3108,28 +3248,18 @@ with tabs[5]:
             t0 = rv["total"]
             ch0 = (t0["revenue_rs"] / t0["revenue_prev_rs"] - 1) * 100 if t0["revenue_prev_rs"] else None
             stake0 = sum(o.get("wharfage_at_stake_rs") or 0 for o in op0.get("cargos", []))
-            # KPI tiles: the four numbers to look at first, with their recent trend
-            _fl0 = [r for r in (api_get("/trade/flows", {"months": 24}) or {}).get("series", []) if r.get("total_tonnes")]
-            try:
-                _pf0 = pd.read_csv(Path(__file__).resolve().parents[1] / "data" / "nmpa_performance_monthly.csv")
-                _ta0 = (_pf0[(_pf0.metric == "turn_round_time_hrs") & (_pf0.period == "month") & (_pf0.category == "overall")
-                             & (_pf0.year == "current") & (_pf0.basis == "pilot")].drop_duplicates("month").sort_values("month").tail(12))
-            except Exception:
-                _ta0 = pd.DataFrame()
+            # KPI tiles: the four incentive numbers to look at first (cargo trends: Trade Intelligence; turnaround: Sagar Aankalan)
+            ex00 = api_get("/incentive/expiring") or {}
+            cl00 = api_get("/incentive/claims") or {}
             k1_, k2_, k3_, k4_ = st.columns(4)
-            if _fl0:
-                last_ = _fl0[-1]; ly_ = next((r for r in _fl0 if r["month"] == f'{int(last_["month"][:4]) - 1}{last_["month"][4:]}'), None)
-                yo_ = (last_["total_tonnes"] / ly_["total_tonnes"] - 1) * 100 if ly_ and ly_["total_tonnes"] else None
-                _kpi_tile(k1_, f'Cargo handled, {pd.Timestamp(last_["month"] + "-01"):%b %Y}', f'{last_["total_tonnes"] / 1e6:.2f} MMT',
-                          (f'{yo_:+.1f}% on the same month last year' if yo_ is not None else "NMPA monthly statement"),
-                          "good" if (yo_ or 0) >= 0 else "watch", [r["total_tonnes"] / 1e6 for r in _fl0[-18:]], "ie_tile_cargo")
+            _inforce = [x for x in nn0.get("notices", []) if x.get("status") == "In force"]
+            _due = (ex00.get("review_now", 0) or 0) + (ex00.get("plan_review", 0) or 0)
+            _kpi_tile(k1_, "Schemes in force", f"{len(_inforce)}",
+                      (f"{_due} due for review soon" if _due else "none ending soon"), "watch" if _due else "good")
             _kpi_tile(k2_, f'Estimated wharfage, {rv["period"]}', f'\u20b9{t0["revenue_rs"] / 1e7:,.0f} cr',
                       (f'{ch0:+.1f}% on {rv["previous_period"]}' if ch0 is not None else ""), "good" if (ch0 or 0) >= 0 else "watch")
-            if not _ta0.empty:
-                tl_ = float(_ta0["value"].iloc[-1])
-                _kpi_tile(k3_, f'Ship turnaround, {pd.Timestamp(_ta0["month"].iloc[-1] + "-01"):%b %Y}', f"{tl_:.1f} h",
-                          f'12-month average {_ta0["value"].mean():.1f} h \u00b7 lower is better', "good" if tl_ <= _ta0["value"].mean() else "watch",
-                          [float(v) for v in _ta0["value"]], "ie_tile_turnaround", color="#D97706")
+            _kpi_tile(k3_, "Rebate claims waiting", f'{cl00.get("waiting", 0)}',
+                      f'{cl00.get("count", {}).get("Paid", 0)} paid; {cl00.get("count", {}).get("Rejected", 0)} rejected', "watch" if cl00.get("waiting") else "good")
             _kpi_tile(k4_, "Key customers at risk", f'{kc0.get("at_risk_count", 0)} of {len(kc0.get("rows", []))}',
                       (f'wharfage down \u20b9{(kc0.get("at_risk_quarter_fall_rs") or 0) / 1e7:,.1f} cr last quarter' if kc0.get("at_risk_quarter_fall_rs")
                        else "customers making up most of NMPA's wharfage"), "act" if kc0.get("at_risk_count") else "good")
@@ -3477,36 +3607,7 @@ with tabs[5]:
                                        "Warning signs": st.column_config.TextColumn(width="large"),
                                        "Next step": st.column_config.TextColumn(width="large")})
                 _note_md('<div class="ti-s">' + " ".join(html.escape(c) for c in kc["caveats"]) + "</div>", unsafe_allow_html=True)
-                with st.expander("Record what you learned from a customer (owner, reason, follow-up)"):
-                    cn_all = api_get("/trade/customer-notes") or {"customers": {}, "stages": []}
-                    k1, k2 = st.columns(2)
-                    kc_c = k1.selectbox("Customer", [r["customer"] for r in kc["rows"]], key="kc_rec_c")
-                    cur_ = cn_all["customers"].get(kc_c, {})
-                    kc_owner = k2.text_input("Account owner (NMPA)", value=cur_.get("owner", ""), key=f"kc_owner_{kc_c}")
-                    k3, k4 = st.columns(2)
-                    stg_list = [""] + cn_all.get("stages", [])
-                    kc_stage = k3.selectbox("Opportunity stage", stg_list, key=f"kc_stage_{kc_c}",
-                                            index=stg_list.index(cur_.get("stage", "")) if cur_.get("stage", "") in stg_list else 0)
-                    kc_fu_on = k4.checkbox("Set a follow-up date", value=bool(cur_.get("follow_up")), key=f"kc_fuon_{kc_c}")
-                    kc_fu = k4.date_input("Follow-up", value=(pd.Timestamp(cur_["follow_up"]).date() if cur_.get("follow_up")
-                                                                else (pd.Timestamp.today() + pd.Timedelta(days=14)).date()),
-                                          key=f"kc_fu_{kc_c}", disabled=not kc_fu_on)
-                    kc_reason = st.text_input("Reason for the change (from the customer)", value=cur_.get("reason", ""), key=f"kc_reason_{kc_c}",
-                                              placeholder="e.g. refinery maintenance in August; volumes back from October")
-                    kc_note = st.text_area("Note", key=f"kc_note_{kc_c}", height=70)
-                    kc_by = st.text_input("Your name or team", key=f"kc_by_{kc_c}")
-                    if st.button("Save", key=f"kc_save_{kc_c}"):
-                        try:
-                            r_ = requests.post(headers=_auth_headers(), url=f"{API}/trade/customer-notes", timeout=15, json={
-                                "customer": kc_c, "owner": kc_owner, "stage": kc_stage, "reason": kc_reason,
-                                "follow_up": kc_fu.isoformat() if kc_fu_on else "", "note": kc_note, "by": kc_by})
-                            if r_.ok:
-                                st.success("Saved. It also shows in Trade Intelligence, Customers.")
-                                st.rerun()
-                            else:
-                                st.error(r_.json().get("detail", "Could not save."))
-                        except requests.RequestException:
-                            st.error("Could not save. Is the backend running?")
+                st.caption("To record an owner, reason or follow-up for a customer: Trade Intelligence \u2192 Customers \u2192 Customer detail \u2192 Update account (one place for every module).")
                 _src("NMPA daily vessel reports (customer tonnes, waiting); NMPA Scale of Rates; customer notes from Trade Intelligence")
 
             # Customer call sheet: one page for the officer before calling a customer (made on request; nothing is sent)
@@ -3686,73 +3787,7 @@ with tabs[5]:
                                     f"*Design features worth noting:* {x['design_features']}")
 
             _flush_notes()
-            # Confirm customer names (Traffic): one list, biggest cargo first; nothing changes until an officer applies
-            nm_ = api_get("/incentive/customer-names") or {}
-            if nm_.get("items"):
-                _head("Confirm customer names",
-                      insight=(f"{nm_['decided']} of {nm_['total']} checked. The list starts with the names behind the most cargo, so a "
-                               f"few minutes cover most tonnes. Every customer figure depends on these names."),
-                      sub=nm_.get("rule", ""))
-                kinds_ = {"All": None, "Spelling merges": "spelling", "Company renames and mergers": "identity", "Possible matches": "candidate"}
-                f1, f2, f3 = st.columns([2, 1, 1])
-                kind_sel = f1.radio("Show", list(kinds_), horizontal=True, key="nm_kind")
-                pend_only = f2.checkbox("Not yet checked only", value=True, key="nm_pending")
-                who_nm = f3.text_input("Your name (demo mode only)", key="nm_by")
-                shown_ = [it for it in nm_["items"] if (kinds_[kind_sel] in (None, it["kind"])) and not (pend_only and it["decision"])][:10]
-                labels_ = {"same": "Same", "different": "Different", "not_sure": "Not sure"}
-                for it in shown_:
-                    e_ = it["evidence"]
-                    names_nm = " \u00b7 ".join(it["names"])
-                    ev_txt = (f"{e_.get('tonnes_12m', 0):,} t in the last 12 months \u00b7 {e_.get('ships', 0)} ship(s) \u00b7 "
-                              f"{e_.get('cargo', '') or 'cargo not stated'} \u00b7 {e_.get('months', '')}")
-                    if e_.get("other"):
-                        o_ = e_["other"]
-                        ev_txt += f"<br>Other name: {o_.get('tonnes_12m', 0):,} t \u00b7 {o_.get('ships', 0)} ship(s) \u00b7 {o_.get('cargo', '')}"
-                    st.markdown(f'<div class="ie-take" style="font-size:14px"><b>{html.escape(it["question"])}</b><br>'
-                                f'Names: {html.escape(names_nm)}<br>{ev_txt}<br>'
-                                f'<span style="color:#6B7585">Basis: {html.escape(it["basis"])}'
-                                + (" (applied in the figures now)" if it["applied_now"] else "") + '</span>'
-                                + (f'<br><b>Recorded:</b> {labels_[it["decision"]["choice"]]} by {html.escape(it["decision"]["by"])}'
-                                   f' on {it["decision"]["at"][:10]}' + (" (applied)" if it["decision"].get("applied") else "")
-                                   if it["decision"] else "") + '</div>', unsafe_allow_html=True)
-                    d1, d2, d3 = st.columns([3, 3, 1])
-                    ch_nm = d1.radio("Decision", list(labels_), format_func=labels_.get, horizontal=True, key=f"nm_c_{it['id']}",
-                                     label_visibility="collapsed")
-                    keep_nm = (d2.selectbox("Count under", it["names"], index=len(it["names"]) - 1, key=f"nm_k_{it['id']}",
-                                            label_visibility="collapsed") if it["kind"] != "spelling" and ch_nm == "same" else "")
-                    if d3.button("Save", key=f"nm_s_{it['id']}"):
-                        try:
-                            r_ = requests.post(f"{API}/incentive/customer-names/decide", headers=_auth_headers(), timeout=60,
-                                               json={"item_id": it["id"], "choice": ch_nm, "keep_name": keep_nm, "by": who_nm})
-                            if r_.ok:
-                                st.rerun()
-                            else:
-                                st.error(r_.json().get("detail", r_.text) if r_.status_code != 403 else "Only Traffic can confirm customer names.")
-                        except requests.RequestException as e_:
-                            st.error(f"Could not reach the backend: {e_}")
-                if not shown_:
-                    st.success("Nothing left to check in this view.")
-                a1, a2 = st.columns(2)
-                if nm_.get("to_apply"):
-                    if a1.button(f"Apply {nm_['to_apply']} confirmed decision(s) to the figures", key="nm_apply", type="primary"):
-                        try:
-                            r_ = requests.post(f"{API}/incentive/customer-names/apply", headers=_auth_headers(), timeout=120,
-                                               json={"by": who_nm})
-                            if r_.ok:
-                                st.success(r_.json().get("message", "Applied."))
-                                st.rerun()
-                            else:
-                                st.error("Only Traffic can apply customer name decisions." if r_.status_code == 403 else r_.text)
-                        except requests.RequestException as e_:
-                            st.error(f"Could not reach the backend: {e_}")
-                else:
-                    a1.caption("No confirmed change waiting to be applied.")
-                csv_nm = pd.DataFrame([{"item": it["id"], "question": it["question"], "names": " | ".join(it["names"]),
-                                        "tonnes_last_12_months": it["evidence"].get("tonnes_12m", 0), "basis": it["basis"],
-                                        "decision (same / different / not sure)": "", "count under (name)": "", "checked by": ""}
-                                       for it in nm_["items"]]).to_csv(index=False)
-                a2.download_button("\u2913 Full list for NMPA to fill in (CSV)", csv_nm, file_name="customer_names_to_confirm.csv",
-                                   mime="text/csv", key="nm_csv")
+            st.caption("Customer names are confirmed in Trade Intelligence \u2192 Customers (one list for every module).")
 
         with it3:
             _head("Discount calculator",
@@ -3861,7 +3896,7 @@ with tabs[5]:
                     st.markdown('<div class="ie-cards" style="grid-template-columns:repeat(3,minmax(0,1fr))">' + "".join(
                         f'<div class="ie-card {tone_bc[r["verdict_after"]]}"><div class="l">Berth {html.escape(r["berth"])} '
                         f'({r["cargo_share_pct"]}% {html.escape(pick_i)})</div><div class="v">{r["busy_now_pct"]:.0f}% \u2192 {r["busy_after_pct"]:.0f}%</div>'
-                        f'<div class="s">days with a ship, now \u2192 with the extra cargo \u00b7 busiest {r["peak_pct"]:.0f}% ({r["peak_month"]})'
+                        f'<div class="s">time with a ship ({"NMPA 2025-26" if r.get("busy_source") == "official" else "estimate"}), now \u2192 with the extra cargo \u00b7 busiest about {r["peak_pct"]:.0f}% ({r["peak_month"]})'
                         + (f'<br>NMPA usable capacity: {r["capacity_used_pct"]:.0f}% \u2192 {r["capacity_used_after_pct"]:.0f}% used' if r.get("capacity_used_pct") is not None else "")
                         + f' \u00b7 <b>{r["verdict_after"]}</b></div></div>'
                         for r in bc_["rows"][:3]) + "</div>", unsafe_allow_html=True)
@@ -3885,6 +3920,30 @@ with tabs[5]:
                                     "the change is against today)")
                         _ie_show(_fbb, "ie_chart_berth_bullets")
                     _note_md(bc_["method"])
+                # Room at each berth: NMPA's official 2025-26 tonnes against NMPA's usable capacity
+                br_ = api_get("/incentive/berth-room") or {}
+                if br_.get("available"):
+                    st.markdown(f"**Room at each berth** (NMPA official {br_['year']}): {br_['headline']}")
+                    rr_ = sorted(br_["rows"], key=lambda r: r["usable_used_pct"] or 0)
+                    _fbr = go.Figure(go.Bar(
+                        y=[r["berth"] for r in rr_], x=[r["usable_used_pct"] for r in rr_], orientation="h", cliponaxis=False,
+                        marker_color=[_RED if (r["usable_used_pct"] or 0) >= 100 else (_AMBER if (r["usable_used_pct"] or 0) >= 85 else _GREEN) for r in rr_],
+                        text=[f'{r["tonnes"] / 1e6:.2f} of {r["usable_capacity_mt"]:.1f} MT' + (" *" if r["key"] in ("14", "15", "16") else "") for r in rr_],
+                        textposition="outside", hovertemplate="%{y}: %{x:.0f}% of usable capacity<extra></extra>"))
+                    _fbr.add_vline(x=100, line_color=_RED, line_width=2, annotation_text="usable capacity", annotation_position="top")
+                    _ie_fig(_fbr, 110 + 26 * len(rr_), xtitle="share of NMPA's usable capacity used in 2025-26, %", legend=False)
+                    _fbr.update_xaxes(range=[0, max(150, max(r["usable_used_pct"] or 0 for r in rr_) * 1.25)])
+                    _ie_show(_fbr, "ie_chart_berth_room")
+                    with st.expander("See the details: room, occupancy and who can use each berth"):
+                        _htable(pd.DataFrame([{
+                            "Berth": r["berth"], "Main cargo": ", ".join(c["cargo"] for c in r["main_cargos"][:2]),
+                            "Tonnes 2025-26": f'{r["tonnes"] / 1e6:.2f} MT', "Usable capacity": f'{r["usable_capacity_mt"]:.1f} MT',
+                            "Room left": (f'{r["room_t"] / 1e6:+.2f} MT' if r["room_t"] is not None else "-"),
+                            "Time with a ship (NMPA)": f'{r["occupancy_pct"]:.0f}%' if r["occupancy_pct"] is not None else "-",
+                            f"Daily-report estimate ({br_['estimate_period']})": f'{r["estimate_busy_pct"]:.0f}%' if r["estimate_busy_pct"] is not None else "-",
+                            "Who can use it": r["who_can_use"]} for r in br_["rows"]]))
+                    st.caption("Green: room; amber: 85-100% of usable capacity; red: above it. * Berth 14 (containers), 15 (UPCL captive) and 16 "
+                               "(MCTPL concession) are not common-user berths. " + br_["note"])
                 # Compare scheme designs side by side (the officer chooses; nothing is decided here)
                 st.markdown("**Compare scheme designs** for this cargo and discount")
                 xp_ = st.slider("Extra cargo expected (% of the last 12 months)", 0, 30, 5, 1, key="cmp_extra",
@@ -5101,39 +5160,6 @@ with tabs[5]:
                         st.success("Saved.")
                         st.rerun()
 
-            # How New Mangalore's ship turnaround compares with the other major ports (Ministry figures)
-            tb_ = api_get("/incentive/turnaround-benchmark") or {}
-            if tb_.get("available"):
-                _head("Ship turnaround: New Mangalore against the other major ports",
-                      insight=tb_["plain"] + " Faster turnaround is part of what wins cargo, alongside price.",
-                      sub="Average turnaround time in hours (lower is better). A discount cannot make up for ships waiting longer.")
-                ps_ = tb_["ports"]
-                cols_tb = ["#E2600E" if p["port"] == "New Mangalore Port" else "#9AA1AD" for p in ps_]
-                fig_tb = go.Figure(go.Bar(x=[p["hours"] for p in ps_], y=[p["port"].replace(" Port", "") for p in ps_], orientation="h",
-                                          marker_color=cols_tb, text=[f"{p['hours']:.1f}" for p in ps_], textposition="outside"))
-                if tb_.get("all_ports_avg"):
-                    fig_tb.add_vline(x=tb_["all_ports_avg"], line_dash="dash", line_color="#2B4A6F",
-                                     annotation_text=f"All major ports {tb_['all_ports_avg']:.1f}", annotation_position="top")
-                if tb_.get("nmpa_ytd"):
-                    fig_tb.add_vline(x=tb_["nmpa_ytd"]["hours"], line_dash="dot", line_color="#E2600E",
-                                     annotation_text=f"New Mangalore this year {tb_['nmpa_ytd']['hours']:.1f}", annotation_position="bottom")
-                fig_tb.update_layout(height=430, margin=dict(l=10, r=40, t=30, b=10), yaxis=dict(autorange="reversed"),
-                                     xaxis_title=f"Hours, {tb_['year']}", plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)")
-                st.plotly_chart(fig_tb, **_W_CHART)
-                ch_ = api_get("/incentive/charter-standards") or {}
-                if ch_.get("available"):
-                    std_ = {r["service"]: r for r in ch_["standards"]}
-                    out_std = std_.get("Cargo handling at wharves and oil jetties", {}).get("standard")
-                    act = ch_.get("actual_output_per_berth_day_t")
-                    st.markdown(f'<div class="ie-take" style="font-size:13.5px"><b>NMPA\u2019s own service standards</b> (Citizen\u2019s Charter '
-                                f'2024-25): berth allotment within {std_["Allotment of berths to vessels"]["standard"]} min of the vessel call, '
-                                f'pilotage {std_["Pilotage"]["standard"]} min from pilot boarding to berthing, and {out_std:,.0f} t per ship '
-                                f'berth-day.' + (f' Actual output was {act:,.0f} t per ship berth-day ({ch_["actual_through"]}, year to date): '
-                                f'{"above" if act >= out_std else "below"} the standard, so ' + ("handling at the berth is not where time is "
-                                "lost; waiting before berthing is." if act >= out_std else "berth productivity needs attention.") if act else "")
-                                + '</div>', unsafe_allow_html=True)
-                _src(tb_["source"] + "; NMPA Citizen's Charter 2024-25")
-
             cw_ = api_get("/incentive/competitor-watch") or {}
             n_new_cw = len(cw_.get("new", []))
             _head("Competitor watch: new schemes at Cochin, VOC Tuticorin and Mormugao",
@@ -5196,9 +5222,193 @@ with tabs[5]:
     st.markdown('</div>', unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# TAB 7 — DIGITAL TWIN
+# TAB 7 — SAGAR AANKALAN COCKPIT (the Ministry's port ranking, tracked for NMPA)
 # ═══════════════════════════════════════════════════════════════════════════════
 with tabs[6]:
+    st.markdown('<div class="ys-content">', unsafe_allow_html=True)
+    st.markdown("### Sagar Aankalan cockpit: NMPA's place in the Ministry's port ranking")
+    st.markdown("<div style='font-size:14px;color:#44403C;max-width:980px'>Every year the Ministry ranks India's ports in its "
+                "<b>Logistics Port Performance Index (LPPI)</b>, separately for liquid bulk, dry bulk and containers. A port scores "
+                "for <b>how good it is</b> (more cargo, faster ships, less waiting) and, with equal weight, for <b>how much it improved</b> "
+                "on the year before. This page recomputes that score from the Ministry's own statistics, shows what holds NMPA back, "
+                "and tracks this year month by month, so the ranking is managed during the year instead of discovered at the end.</div>",
+                unsafe_allow_html=True)
+    lp = api_get("/lppi/summary")
+    if not lp:
+        st.warning("The ranking data could not be loaded from the backend.")
+    else:
+        val = lp["validation"]
+        seg_names = {"Liquid bulk": "Liquid bulk (crude, POL products, LPG)", "Dry bulk": "Dry bulk (coal, iron ore, fertiliser)", "Container": "Containers"}
+        nm = {p["segment"]: p for p in lp["nmpa"]}
+        groups = pd.DataFrame(lp["groups"])
+        offv = lp["official"]
+        agree = {v["segment"]: v["order_agreement"] for v in val}
+        st.info("Section 1 is the Ministry's official 2024-25 result. Sections 2 and 4 use the Ministry's published port statistics with "
+                "the official weights to show what holds NMPA back and what would help. They compare the 12 major ports only, and the "
+                "ports' own submitted data (idle time in %, container dwell time) is not public, so they track the official order closely "
+                "for containers and broadly for bulk cargo: agreement with the official order "
+                + ", ".join(f"{k.lower()} {v:.2f}" for k, v in agree.items()) + " (1.00 = identical).")
+
+        st.markdown("#### 1. Where NMPA stood in 2024-25 (official result)")
+        c_ = st.columns(3)
+        for col_, seg in zip(c_, ["Liquid bulk", "Dry bulk", "Container"]):
+            o_ = offv.get(seg)
+            if not o_:
+                continue
+            tone = "good" if o_["rank_among_majors"] <= 2 else ("watch" if o_["rank_among_majors"] <= o_["majors_in_group"] / 2 else "act")
+            _kpi_tile(col_, seg_names[seg], f"{o_['rank']} of {o_['ports_in_group']}",
+                      f"score {o_['score']:.2f}; {o_['rank_among_majors']} of {o_['majors_in_group']} major ports; leader {o_['leader']} {o_['leader_score']:.2f}", tone)
+        st.caption("Rank among all ports in the same size group (major and private). Source: Ministry of Ports, Shipping and Waterways, "
+                   "Sagar Aankalan LPPI 2024-25, Tables 6, 8 and 9.")
+        cc_ = st.columns(3)
+        for col_, seg in zip(cc_, ["Liquid bulk", "Dry bulk", "Container"]):
+            o_ = offv.get(seg)
+            if not o_:
+                continue
+            g_ = pd.DataFrame(o_["ports"]).sort_values("score")
+            g_["name"] = [_short(p_, 26) for p_ in g_.port]
+            f_ = go.Figure(go.Bar(x=g_.score, y=g_.name, orientation="h", text=g_.score.round(1), textposition="outside", cliponaxis=False,
+                                  marker_color=["#B45309" if x == "New Mangalore" else ("#94A3B8" if t == "Major" else "#E2E8F0")
+                                                for x, t in zip(g_.port, g_.port_type)],
+                                  hovertemplate="%{y}: %{x:.2f}<extra></extra>"))
+            _ie_fig(f_, 70 + 22 * len(g_), xtitle="official score", legend=False); f_.update_xaxes(range=[0, 80])
+            f_.update_yaxes(tickfont=dict(size=10.5))
+            with col_:
+                _ie_show(f_, f"lppi_rank_{seg}")
+        st.caption("Orange: NMPA. Grey: major ports. Light grey: private (non-major) ports and terminals.")
+
+        st.markdown("#### 2. What holds NMPA back")
+        seg_ = st.radio("Cargo type", ["Liquid bulk", "Dry bulk", "Container"], horizontal=True, key="lppi_seg",
+                        format_func=lambda s: seg_names[s])
+        p_ = nm.get(seg_)
+        if p_:
+            gp = pd.DataFrame(p_["gaps"])
+            worst = gp[gp.vs_middle == "worse"].sort_values("worse_by_pct_of_middle", ascending=False)
+            if len(worst):
+                w0 = worst.iloc[0]
+                unit = "thousand TEU" if (w0["key"] == "cargo" and seg_ == "Container") else ("thousand tonnes" if w0["key"] == "cargo" else ("tonnes" if "output" in w0["key"] else "hours"))
+                st.markdown(f"**Biggest drag: {w0['indicator'].lower()}.** NMPA {w0['nmpa']:,.1f} {unit}, against "
+                            f"{w0['group_middle']:,.1f} at the middle major port ({w0['worse_by_pct_of_middle']:.0f}% worse) and "
+                            f"{w0['best']:,.1f} at the best ({w0['best_port']}).")
+            else:
+                st.markdown("**NMPA is at or better than the middle major port on every indicator in this group.**")
+            gp["shown"] = 100 - gp.position_0_best_100_worst
+            gp = gp.sort_values("shown")
+            f2 = go.Figure(go.Bar(x=gp.shown, y=gp.indicator, orientation="h", cliponaxis=False,
+                                  marker_color=[{"better": "#0F766E", "worse": "#B91C1C"}.get(v, "#94A3B8") for v in gp.vs_middle],
+                                  text=[f"NMPA {n:,.1f} | middle {m:,.1f} | best {b:,.1f}" for n, m, b in zip(gp.nmpa, gp.group_middle, gp.best)],
+                                  textposition="outside", hovertemplate="%{y}<extra></extra>"))
+            _ie_fig(f2, 90 + 46 * len(gp), xtitle="0 = worst major port in the group, 100 = best", legend=False)
+            f2.update_xaxes(range=[0, 160], tickvals=[0, 25, 50, 75, 100])
+            _ie_show(f2, "lppi_gaps")
+            st.caption("Green: NMPA is better than the middle major port. Grey: NMPA is the middle port. Red: worse. Times in hours, output in tonnes per ship berth-day, "
+                       "cargo in thousand tonnes (containers: thousand TEU). Source: Ministry, Basic Port Statistics 2024-25, Tables 2.1.20 to 2.1.23.")
+
+        st.markdown("#### 3. This year so far: better or worse than last year?")
+        ty = lp["this_year"]; tn = lp["turnaround_needed"]
+        t1, t2 = st.columns([1, 2])
+        _kpi_tile(t1, "Turnaround the rest of the year needs", f"{tn['needed_rest_of_year_h']:.1f} h",
+                  f"so far {tn['this_year_so_far_h']:.1f} h; last year {tn['last_full_year_turnaround_h']:.1f} h",
+                  "act" if tn["needed_rest_of_year_h"] < tn["this_year_so_far_h"] else "good")
+        with t1:
+            st.caption(f"To finish {ty['period'][-8:][-4:]}-{int(ty['period'][-4:]) % 100 + 1:02d} no worse than last year, the remaining "
+                       f"about {tn['expected_ships_rest_of_year']} ships must average this (ship-weighted; ships assumed as in the same months last year).")
+        tyd = pd.DataFrame(ty["rows"])
+        if len(tyd):
+            tyd = tyd[tyd.indicator != "Cargo handled"]
+            tyd["good_pct"] = [(-c if (i.startswith("Turnaround") or i.startswith("Waiting") or i.startswith("Idle")) else c) for i, c in zip(tyd.indicator, tyd.change_pct)]
+            _fmt = lambda v, u: f"{v:,.0f}" if u == "t" else (f"{v:.1f}" if u in ("%", "h") else f"{v:.2f}")
+            tyd["label"] = tyd.segment + ": " + tyd.indicator.str.lower()
+            tyd = tyd.sort_values("good_pct")
+            f3 = go.Figure(go.Bar(x=tyd.good_pct, y=tyd.label, orientation="h", cliponaxis=False,
+                                  marker_color=["#0F766E" if v > 0.5 else ("#B91C1C" if v < -0.5 else "#94A3B8") for v in tyd.good_pct],
+                                  text=[f"{_fmt(a, u)} vs {_fmt(b, u)} {u}" for a, b, u in zip(tyd.this_year, tyd.last_year, tyd.unit)],
+                                  textposition="outside", hovertemplate="%{y}: %{x:+.1f}%<extra></extra>"))
+            _ie_fig(f3, 90 + 24 * len(tyd), xtitle="better (+) or worse (-) than the same months last year, %", legend=False)
+            lim = max(10, float(tyd.good_pct.abs().max()) * 1.9)
+            f3.update_xaxes(range=[-lim, lim])
+            with t2:
+                _ie_show(f3, "lppi_this_year")
+                st.caption(f"{ty['period']} against the same months last year. These are the figures the 2026-27 ranking will be "
+                           "based on: green helps NMPA's score, red pulls it down. "
+                           f"Source: {ty['source']}. Waiting is in days and idle time in % in NMPA's statements. NMPA's monthly waiting "
+                           "figure counts only waiting on the port's account (it matches the Ministry's 'port account' share), so it is much "
+                           "smaller than the Ministry's total waiting in section 2, which also counts waiting caused by shippers and agents.")
+
+        st.markdown("#### 4. What would change NMPA's rank?")
+        w1, w2, w3, w4 = st.columns(4)
+        wseg = w1.selectbox("Cargo type", ["Liquid bulk", "Dry bulk", "Container"], key="lppi_wseg")
+        tch = w2.slider("Turnaround change, %", -50, 20, -10, 5, key="lppi_t")
+        wch = w3.slider("Waiting change, %", -80, 20, -25, 5, key="lppi_w")
+        och = w4.slider("Output per berth-day change, %", -20, 50, 0, 5, key="lppi_o")
+        wi = api_get("/lppi/what-if", params=dict(segment=wseg, turnaround_change_pct=tch, waiting_change_pct=wch, output_change_pct=och))
+        if wi:
+            b, a = wi["before"], wi["after"]
+            move = "moves up" if a["rank"] < b["rank"] else ("stays" if a["rank"] == b["rank"] else "drops")
+            st.markdown(f"With these changes in 2024-25, NMPA's {wseg.lower()} score would have been **{a['score']:.1f}** instead of "
+                        f"{b['score']:.1f}: it **{move}** from {b['rank']} to **{a['rank']}** of {wi['ports_in_group']}.")
+            st.caption(f"A what-if on 2024-25 data, scored with the official weights among major ports, to show which lever matters "
+                       f"most. The replica's agreement with the official order for {wseg.lower()} is {agree.get(wseg, 0):.2f} (1.00 = identical), "
+                       "so read the size of the change, not the exact rank. It is not a forecast.")
+
+        # How New Mangalore's ship turnaround compares with the other major ports (Ministry figures)
+        tb_ = api_get("/incentive/turnaround-benchmark") or {}
+        if tb_.get("available"):
+            st.markdown("#### 5. Ship turnaround: New Mangalore against the other major ports")
+            st.markdown(tb_["plain"] + " Turnaround is one of the ranking's indicators, and part of what wins cargo.")
+            st.caption("Average turnaround time in hours (lower is better), with NMPA's own service standards below.")
+            ps_ = tb_["ports"]
+            cols_tb = ["#E2600E" if p["port"] == "New Mangalore Port" else "#9AA1AD" for p in ps_]
+            fig_tb = go.Figure(go.Bar(x=[p["hours"] for p in ps_], y=[p["port"].replace(" Port", "") for p in ps_], orientation="h",
+                                      marker_color=cols_tb, text=[f"{p['hours']:.1f}" for p in ps_], textposition="outside"))
+            if tb_.get("all_ports_avg"):
+                fig_tb.add_vline(x=tb_["all_ports_avg"], line_dash="dash", line_color="#2B4A6F",
+                                 annotation_text=f"All major ports {tb_['all_ports_avg']:.1f}", annotation_position="top")
+            if tb_.get("nmpa_ytd"):
+                fig_tb.add_vline(x=tb_["nmpa_ytd"]["hours"], line_dash="dot", line_color="#E2600E",
+                                 annotation_text=f"New Mangalore this year {tb_['nmpa_ytd']['hours']:.1f}", annotation_position="bottom")
+            fig_tb.update_layout(height=430, margin=dict(l=10, r=40, t=30, b=10), yaxis=dict(autorange="reversed"),
+                                 xaxis_title=f"Hours, {tb_['year']}", plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)")
+            st.plotly_chart(fig_tb, **_W_CHART, key="lppi_turnaround_bench")
+            ch_ = api_get("/incentive/charter-standards") or {}
+            if ch_.get("available"):
+                std_ = {r["service"]: r for r in ch_["standards"]}
+                out_std = std_.get("Cargo handling at wharves and oil jetties", {}).get("standard")
+                act = ch_.get("actual_output_per_berth_day_t")
+                st.markdown(f'<div class="ie-take" style="font-size:13.5px"><b>NMPA\u2019s own service standards</b> (Citizen\u2019s Charter '
+                            f'2024-25): berth allotment within {std_["Allotment of berths to vessels"]["standard"]} min of the vessel call, '
+                            f'pilotage {std_["Pilotage"]["standard"]} min from pilot boarding to berthing, and {out_std:,.0f} t per ship '
+                            f'berth-day.' + (f' Actual output was {act:,.0f} t per ship berth-day ({ch_["actual_through"]}, year to date): '
+                            f'{"above" if act >= out_std else "below"} the standard, so ' + ("handling at the berth is not where time is "
+                            "lost; waiting before berthing is." if act >= out_std else "berth productivity needs attention.") if act else "")
+                            + '</div>', unsafe_allow_html=True)
+            _src(tb_["source"] + "; NMPA Citizen's Charter 2024-25")
+
+
+        with st.expander("How this is calculated, and its limits"):
+            st.markdown(
+                "- **Method:** the Ministry's published method, TOPSIS (how close each port is to the best value on every indicator, "
+                "and how far from the worst), within each cargo type and size group (5 million tonnes or 0.5 million TEU).\n"
+                f"- **Weights:** the official weights (LPPI report, Tables 1 to 3). {lp['weights'].get('level_vs_improvement_note', '')}\n"
+                "- **Indicators:** cargo handled, output per ship berth-day, turnaround time, waiting before berthing, idle time at berth. "
+                "Commodity figures are combined into each cargo type by tonnes handled; POL crude and products are weighted equally "
+                "because the statistics report them together. A commodity counts only where the port handled ships of it.\n"
+                "- **Not included in sections 2 and 4:** private ports, container dwell time and idle time in % (not published). An idle "
+                "time of exactly 0 for a cargo a port handles is read as 'not reported'. Kolkata and Haldia are combined as Syama Prasad "
+                "Mookerjee Port, as in the official ranking.\n"
+                f"- **Gaps in the data:** {lp['weights'].get('note', '')}\n"
+                "- **Data problems found and handled:** two values in the publication are typos (New Mangalore iron ore output "
+                "2,085,921 t/day; V.O. Chidambaranar other dry bulk turnaround 195,571.75 h) and are treated as missing; the thermal "
+                "coal row of the idle-time table is damaged and not used.\n"
+                f"- **Sources:** Ministry of Ports, Shipping and Waterways, LPPI 2024-25 ({lp['source']}); Basic Port Statistics of "
+                "India 2024-25, Tables 2.1.20 to 2.1.23; Update on Indian Ports Sector (31.03.2025), Annexure-I; NMPA monthly "
+                "operational performance statements.")
+    st.markdown('</div>', unsafe_allow_html=True)
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# TAB 8 — DIGITAL TWIN
+# ═══════════════════════════════════════════════════════════════════════════════
+with tabs[7]:
     st.markdown('<div class="ys-content">', unsafe_allow_html=True)
     st.markdown("""
     <div class="sec-header">
@@ -5306,9 +5516,9 @@ with tabs[6]:
     st.markdown('</div>', unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# TAB 8 — AI MARITIME COPILOT
+# TAB 9 — AI MARITIME COPILOT
 # ═══════════════════════════════════════════════════════════════════════════════
-with tabs[7]:
+with tabs[8]:
     st.markdown('<div class="ys-content">', unsafe_allow_html=True)
     st.markdown("""
     <div class="sec-header">
@@ -5434,9 +5644,9 @@ with tabs[7]:
     st.markdown('</div>', unsafe_allow_html=True)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# TAB 9 — DATA PIPELINE
+# TAB 10 — DATA PIPELINE
 # ═══════════════════════════════════════════════════════════════════════════════
-with tabs[8]:
+with tabs[9]:
     st.markdown('<div class="ys-content">', unsafe_allow_html=True)
     st.markdown("""
     <div class="sec-header">

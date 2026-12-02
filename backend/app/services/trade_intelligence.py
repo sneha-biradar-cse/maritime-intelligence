@@ -25,6 +25,8 @@ Design decisions (each one was checked against the data, see tests/):
 3. Year-on-year is recomputed from tonnes, matched by *calendar date*. The file's own
    ``pct_variation_yoy`` column is NOT monthly: it is the financial-year-to-date
    (April-start) variation, so using it as a monthly YoY would be wrong.
+   ``vessels_prev_year`` likewise holds the ships of the previous financial year to date, not the same month last year
+   (both checked line by line against NMPA's Excel statement for March 2026: see trade_statement_check.py).
 
 4. Missing months stay missing (never zero) and are listed in the data-quality block.
    Windows only compare months present in both years, and report how many were used.

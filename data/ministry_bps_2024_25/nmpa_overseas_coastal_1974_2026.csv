@@ -1,0 +1,53 @@
+year,overseas_total,coastal_total,total_traffic,source,coastal_share_pct
+1974-75,86.0,6.0,92.0,"data.gov.in (OGD), Table 5",6.5
+1975-76,276.0,63.0,339.0,"data.gov.in (OGD), Table 5",18.6
+1976-77,289.0,140.0,429.0,"data.gov.in (OGD), Table 5",32.6
+1977-78,220.0,157.0,377.0,"data.gov.in (OGD), Table 5",41.6
+1978-79,605.0,269.0,874.0,"data.gov.in (OGD), Table 5",30.8
+1979-80,691.0,210.0,901.0,"data.gov.in (OGD), Table 5",23.3
+1980-81,651.0,312.0,963.0,"data.gov.in (OGD), Table 5",32.4
+1981-82,1347.0,295.0,1642.0,"data.gov.in (OGD), Table 5",18.0
+1982-83,2045.0,227.0,2272.0,"data.gov.in (OGD), Table 5",10.0
+1983-84,2528.0,309.0,2837.0,"data.gov.in (OGD), Table 5",10.9
+1984-85,2876.0,506.0,3382.0,"data.gov.in (OGD), Table 5",15.0
+1985-86,3225.0,461.0,3686.0,"data.gov.in (OGD), Table 5",12.5
+1986-87,4885.0,546.0,5431.0,"data.gov.in (OGD), Table 5",10.1
+1987-88,5669.0,439.0,6108.0,"data.gov.in (OGD), Table 5",7.2
+1988-89,6546.0,538.0,7084.0,"data.gov.in (OGD), Table 5",7.6
+1989-90,7179.0,482.0,7661.0,"data.gov.in (OGD), Table 5",6.3
+1990-91,7284.0,738.0,8022.0,"data.gov.in (OGD), Table 5",9.2
+1991-92,7130.0,1144.0,8274.0,"data.gov.in (OGD), Table 5",13.8
+1992-93,6465.0,623.0,7088.0,"data.gov.in (OGD), Table 5",8.8
+1993-94,7792.0,838.0,8630.0,"data.gov.in (OGD), Table 5",9.7
+1994-95,6937.0,1068.0,8005.0,"data.gov.in (OGD), Table 5",13.3
+1995-96,7605.0,1279.0,8884.0,"data.gov.in (OGD), Table 5",14.4
+1996-97,10097.0,2356.0,12453.0,"data.gov.in (OGD), Table 5",18.9
+1997-98,12264.0,3018.0,15282.0,"data.gov.in (OGD), Table 5",19.7
+1998-99,11701.0,2505.0,14206.0,"data.gov.in (OGD), Table 5",17.6
+1999-00,13888.0,3713.0,17601.0,"data.gov.in (OGD), Table 5",21.1
+2000-01,13576.0,4315.0,17891.0,"data.gov.in (OGD), Table 5",24.1
+2001-02,13044.0,4457.0,17501.0,"data.gov.in (OGD), Table 5",25.5
+2002-03,17269.0,4161.0,21430.0,"data.gov.in (OGD), Table 5",19.4
+2003-04,21419.0,5254.0,26673.0,"data.gov.in (OGD), Table 5",19.7
+2004-05,25484.0,8407.0,33891.0,"data.gov.in (OGD), Table 5",24.8
+2005-06,26900.0,7551.0,34451.0,"data.gov.in (OGD), Table 5",21.9
+2006-07,24389.0,7653.0,32042.0,"data.gov.in (OGD), Table 5",23.9
+2007-08,29948.0,6071.0,36019.0,"data.gov.in (OGD), Table 5",16.9
+2008-09,30631.0,6060.0,36691.0,"data.gov.in (OGD), Table 5",16.5
+2009-10,28484.0,7044.0,35528.0,"data.gov.in (OGD), Table 5",19.8
+2010-11,24820.0,6730.0,31550.0,"data.gov.in (OGD), Table 5",21.3
+2011-12,27027.0,5914.0,32941.0,"data.gov.in (OGD), Table 5",18.0
+2012-13,30820.0,6216.0,37036.0,"data.gov.in (OGD), Table 5",16.8
+2013-14,33445.0,5920.0,39365.0,"data.gov.in (OGD), Table 5",15.0
+2014-15,31668.0,4898.0,36566.0,"data.gov.in (OGD), Table 5",13.4
+2015-16,30435.0,5147.0,35582.0,"data.gov.in (OGD), Table 5",14.5
+2016-17,31717.0,8219.0,39936.0,"data.gov.in (OGD), Table 5",20.6
+2017-18,31851.0,10208.0,42059.0,"data.gov.in (OGD), Table 5",24.3
+2018-19,34747.0,7761.0,42508.0,"data.gov.in (OGD), Table 5",18.3
+2019-20,29108.0,10037.0,39145.0,"data.gov.in (OGD), Table 5",25.6
+2020-21,,,36500.0,"Basic Port Statistics 2024-25, Table 3.2.3 (total only; overseas/coastal split not in the files held)",
+2021-22,,,39296.0,"Basic Port Statistics 2024-25, Table 3.2.3 (total only; overseas/coastal split not in the files held)",
+2022-23,32341.0,9076.0,41417.0,"Basic Port Statistics 2024-25, Table 2.1.3",21.9
+2023-24,34789.0,10919.0,45708.0,"Basic Port Statistics 2024-25, Table 2.1.3",23.9
+2024-25,37276.0,8738.0,46014.0,"Basic Port Statistics 2024-25, Table 2.1.3",19.0
+2025-26,37059.0,12990.1,50049.1,"Ministry monthly report, Cargo handled at Major Ports, March 2026 (provisional)",26.0

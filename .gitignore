@@ -60,17 +60,6 @@ logs/
 ~$*
 !.env.example
 data/ais/
-venv/
-.env
-__pycache__/
-*.pyc
-.pytest_cache/
-data/users.json
-data/finance_billing.csv
-data/customer_notes.json
-data/incentive_claims.json
-data/customer_name_decisions.json
-data/alert_feedback.json
-data/automated_access.json
-data/_probe_should_vanish.txt
-data/last_update_failed.json
+
+# Data shared by NMPA (not public): never upload; not for pitch material without NMPA's OK
+data/nmpa_shared/

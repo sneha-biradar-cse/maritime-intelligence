@@ -1,0 +1,40 @@
+{
+  "status": "official",
+  "note": "Official weights from the LPPI 2024-25 report, Tables 1-3 (pages 6-7). Container dwell time (weight 0.13) is not in the statistics used, so the remaining container weights are rescaled; idle time is measured in hours here, not %.",
+  "source": "https://shipmin.gov.in/sites/default/files/Final%20LPPI%202024-25%20new_0.pdf (Tables 1-3)",
+  "level_vs_improvement": [
+    1.0,
+    0.0
+  ],
+  "level_vs_improvement_note": "The report's weight tables list only the indicators; a Ministry press release mentioned equal weight for year-on-year improvement. Tested against the official 2024-25 scores (major ports), indicators only matched better: average order agreement 0.77 vs 0.58 with a 50/50 split. Re-test when the 2025-26 results are published.",
+  "indicators_by_segment": {
+    "Dry bulk": {
+      "cargo": 0.26,
+      "idle_at_berth_h": 0.16,
+      "turnaround_h": 0.21,
+      "prebirthing_wait_h": 0.16,
+      "output_per_berth_day_t": 0.21
+    },
+    "Liquid bulk": {
+      "cargo": 0.26,
+      "idle_at_berth_h": 0.16,
+      "turnaround_h": 0.21,
+      "prebirthing_wait_h": 0.16,
+      "output_per_berth_day_t": 0.21
+    },
+    "Container": {
+      "cargo": 0.25,
+      "idle_at_berth_h": 0.15,
+      "turnaround_h": 0.12,
+      "prebirthing_wait_h": 0.15,
+      "output_per_berth_day_t": 0.2
+    }
+  },
+  "indicators": {
+    "cargo": 1.0,
+    "output_per_berth_day_t": 1.0,
+    "turnaround_h": 1.0,
+    "prebirthing_wait_h": 1.0,
+    "idle_at_berth_h": 1.0
+  }
+}

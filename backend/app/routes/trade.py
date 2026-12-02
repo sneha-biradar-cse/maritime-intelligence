@@ -207,3 +207,27 @@ def get_trade_port_competition():
 @router.get("/data-status", summary="Status of every dataset and of each daily report")
 def get_trade_data_status():
     return tfr.get_data_status()
+
+
+@router.get("/countries", summary="Where NMPA's overseas cargo comes from and goes to, by country and cargo (Ministry, 2024-25)")
+def countries():
+    from backend.app.services import trade_countries as tcn
+    return tcn.summary()
+
+
+@router.get("/official-customers", summary="NMPA's own 2025-26 figures by named party, share within each cargo, and comparison with the daily reports")
+def official_customers():
+    from backend.app.services import trade_official_customers as toc
+    return toc.summary()
+
+
+@router.get("/statement-check", summary="The platform's monthly cargo and container figures checked line by line against NMPA's own Excel statements")
+def statement_check():
+    from backend.app.services import trade_statement_check as tsc
+    return tsc.summary()
+
+
+@router.get("/ship-size", summary="Average ship size (tonnes per ship) per cargo, latest 12 months against the 12 before")
+def ship_size():
+    from backend.app.services import trade_ship_size as tss
+    return tss.summary()

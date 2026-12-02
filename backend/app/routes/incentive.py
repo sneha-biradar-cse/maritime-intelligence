@@ -604,3 +604,9 @@ def post_nmpa_permission(granted: bool = Body(...), reference: str = Body(""), b
 def get_settlement_summary():
     from backend.app.services import incentive_settlement as stl
     return stl.monthly_summary()
+
+
+@router.get("/berth-room", summary="Room at each berth: NMPA's official 2025-26 tonnes and occupancy against NMPA's usable capacity")
+def berth_room():
+    from backend.app.services import incentive_decision_aids as da
+    return da.berth_room()

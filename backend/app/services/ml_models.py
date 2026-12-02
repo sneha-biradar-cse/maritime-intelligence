@@ -802,7 +802,7 @@ def generate_incentive_recommendations(top_n: int = 6) -> list[dict]:
             "rationale": (
                 f"{commodity} moved {row['traffic_tonnes_current']:,.0f} t in {row['latest_month']} vs "
                 f"{row['traffic_tonnes_prev_year']:,.0f} t the same month last year — a real "
-                f"{decline_pct:.1f}% YoY decline (data/port_cargo_monthly.csv, pct_variation_yoy-derived)."
+                f"{decline_pct:.1f}% YoY decline (data/port_cargo_monthly.csv, calculated from the month's tonnes)."
             ),
             "current_metric": f"{commodity} YoY: {row['yoy_pct']:+.1f}%",
             "predicted_traffic_impact": f"+{predicted_recovery_pct}%",

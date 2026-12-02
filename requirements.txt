@@ -61,5 +61,3 @@ truststore==0.10.5
 
 # Added from Bhaskar's Vessel Intelligence work
 websockets==15.0.1
-
-pypdf

@@ -506,6 +506,74 @@ def _capacity() -> dict[str, float]:
     return {} if not f.exists() else {str(r.berth): float(r.usable_capacity_mt) for r in pd.read_csv(f, dtype={"berth": str}).itertuples()}
 
 
+OFFICIAL_YEAR = "2025-26"
+OFFICIAL_SOURCE = "NMPA, Berth wise statistics (2025-26), shared by NMPA"
+# who can use the room at a berth (Ministry of Ports, Update on Indian Ports Sector, 31.03.2025: NMPA projects)
+BERTH_USE = {"14": "Container berth run by a concessionaire (PPP): room is for containers",
+             "15": "UPCL's captive coal jetty: room is for UPCL only",
+             "16": "Mechanised bulk berth run by a concessionaire (MCTPL, DBFOT)",
+             "9": "Being redeveloped for LPG, POL products and chemicals (PPP, planned)",
+             "13": "Proposed for captive use by HPCL (LPG and POL products)"}
+
+
+def _official_berths() -> dict[str, dict]:
+    """NMPA's official figures per berth for 2025-26 (berth-wise statistics shared by NMPA): occupancy (share of time with a
+    ship), utilisation of rated capacity, tonnes handled, ships and the main cargos. Empty if the file is not present."""
+    from backend.app.services.trade_market import ROOT as _ROOT
+    fb = _ROOT / "data" / "nmpa_shared" / "berthwise_2025_26_berths.csv"
+    fl = _ROOT / "data" / "nmpa_shared" / "berthwise_2025_26_lines.csv"
+    if not (fb.exists() and fl.exists()):
+        return {}
+    b, l = pd.read_csv(fb), pd.read_csv(fl)
+    out = {}
+    for r in b.itertuples():
+        if pd.isna(r.rated_capacity_mtpa):
+            continue
+        k = _berth_key(str(r.berth).replace("B.NO.", ""))
+        lines = l[l.berth == r.berth]
+        main = lines.groupby("cargo_group").tonnes.sum().sort_values(ascending=False)
+        out[k] = {"berth": str(r.berth).replace("B.NO.", "Berth "), "occupancy_pct": None if pd.isna(r.occupancy_pct) else float(r.occupancy_pct),
+                  "utilisation_rated_pct": float(r.utilisation_pct), "rated_capacity_mt": float(r.rated_capacity_mtpa),
+                  "tonnes": float(lines.tonnes.sum()), "vessels": None if pd.isna(r.vessels) else int(r.vessels),
+                  "main_cargos": [{"cargo": c, "tonnes": float(t)} for c, t in main.head(3).items()]}
+    return out
+
+
+def berth_room() -> dict[str, Any]:
+    """Room at each berth in 2025-26 (NMPA's official tonnes) against NMPA's usable capacity: the extra cargo that still fits."""
+    off, caps = _official_berths(), _capacity()
+    if not off:
+        return {"available": False, "note": "NMPA's berth-wise statistics have not been imported (scripts/import_nmpa_berthwise.py)."}
+    est = ie._berth_occupancy()
+    months = [m for m in sorted(est["days"]) if m[:4] + "-" + m[5:] <= "2026-03" and m >= "2025-04"]
+    rep_days = sum(est["days"][m] for m in months)
+    rows = []
+    for k, o in off.items():
+        if o["tonnes"] <= 0:                                      # Berth 1: Coast Guard, no cargo
+            continue
+        usable = caps.get(k)
+        used = o["tonnes"] / (usable * 1e6) * 100 if usable else None
+        room = (usable * 1e6 - o["tonnes"]) if usable else None
+        busy_est = sum(est["occ"].get((bb, m), 0) for (bb, m) in est["occ"] if _berth_key(bb) == k and m in months) if rep_days else 0
+        rows.append({**o, "key": k, "who_can_use": BERTH_USE.get(k, "Common user berth"),
+                     "usable_capacity_mt": usable, "usable_used_pct": round(used, 1) if used is not None else None,
+                     "room_t": round(room) if room is not None else None, "verdict": _cap_verdict(used) if used is not None else None,
+                     "estimate_busy_pct": round(busy_est / rep_days * 100, 1) if rep_days else None})
+    rows.sort(key=lambda r: -(r["usable_used_pct"] or 0))
+    full = [r for r in rows if (r["usable_used_pct"] or 0) >= 100]
+    roomy = sorted([r for r in rows if r["room_t"] and r["room_t"] > 0 and r["key"] not in ("15", "14")], key=lambda r: -r["room_t"])
+    return {"available": True, "year": OFFICIAL_YEAR, "source": OFFICIAL_SOURCE, "rows": rows,
+            "estimate_period": f"{pd.Timestamp(months[0] + '-01'):%b %Y} to {pd.Timestamp(months[-1] + '-01'):%b %Y}" if months else "",
+            "headline": ((f"{len(full)} berth(s) already handled more than NMPA's usable capacity in {OFFICIAL_YEAR}: "
+                          + ", ".join(f"{r['berth']} {r['usable_used_pct']:.0f}%" for r in full) + ". " if full else "")
+                         + ("Most room left at berths open to other cargo: " + ", ".join(f"{r['berth']} ({r['room_t'] / 1e6:.1f} million t)" for r in roomy[:3])
+                            + ". (Berth 15 has more, but it is UPCL's captive jetty; Berth 14 is the container berth.)" if roomy else "")),
+            "note": ("Tonnes, occupancy and utilisation are NMPA's official 2025-26 figures. Usable capacity is NMPA's 'Berth Capacity (as on "
+                     "31-3-2025)'. Occupancy is the share of time a ship was at the berth; utilisation compares tonnes with rated capacity. "
+                     "The platform's own estimate from the daily reports (a berth counted busy for a whole day if any ship, tug or idle craft "
+                     "appears there) overstates time busy at general-cargo and bulk berths, so the official figure is used wherever it exists.")}
+
+
 @_ttl_cache(seconds=600)
 def berth_check(cargo: str, extra_pct: float) -> dict[str, Any]:
     """The berths this cargo uses (daily reports), how often each had a ship in the last 12 months, and how busy they
@@ -529,26 +597,37 @@ def berth_check(cargo: str, extra_pct: float) -> dict[str, Any]:
         main.append(b); cover += n
         if cover >= 0.8 * sum(fam.values()):
             break
-    caps, bton = _capacity(), berth_tonnes_12m()
+    caps, bton, off = _capacity(), berth_tonnes_12m(), _official_berths()
     wide = ti._prepared()["wide"]
     cols = [k for k in wide.columns if tuple(k) in {tuple(x) for x in ie.CARGO[cargo]["keys"]}]
     this_t = float(wide.loc[wide.dropna(how="all").index.sort_values()[-12:], cols].sum(axis=1, min_count=1).sum()) if cols else 0.0
     rows = []
     for b in main:
         busy_days = sum(occ["occ"].get((b, m), 0) for m in months)
-        now = busy_days / report_days * 100 if report_days else 0.0
+        est_now = busy_days / report_days * 100 if report_days else 0.0
         peak_m = max(months, key=lambda m: occ["occ"].get((b, m), 0) / max(occ["days"][m], 1))
         peak = occ["occ"].get((b, peak_m), 0) / max(occ["days"][peak_m], 1) * 100
+        o_ = off.get(_berth_key(b))
+        if o_ and o_.get("occupancy_pct") is not None:
+            # NMPA's official occupancy replaces the daily-report estimate; the busiest month keeps the estimate's pattern
+            now = o_["occupancy_pct"]
+            peak = min(100.0, now * (peak / est_now)) if est_now else now
+            source_now = "official"
+        else:
+            now, source_now = est_now, "estimate"
         share = fam[b] / total_use[b] if total_use.get(b) else 1.0
         after = min(100.0, now * (1 + share * extra_pct / 100))
         k = _berth_key(b)
         cap_mt = caps.get(k)
         bt = bton["berths"].get(k, {})
+        if o_:
+            bt = {"tonnes": o_["tonnes"]}                          # NMPA's official tonnes at this berth (2025-26)
         used = (bt["tonnes"] / (cap_mt * 1e6) * 100) if (cap_mt and bt.get("tonnes")) else None
         used_after = (used + this_t * (fam[b] / sum(fam.values())) * extra_pct / 100 / (cap_mt * 1e6) * 100) if used is not None else None
         v_occ, v_cap = _verdict(after), _cap_verdict(used_after)
         order = {"Room": 0, "Some room": 1, "Busy": 2}
-        rows.append({"berth": b, "cargo_share_pct": round(share * 100), "busy_now_pct": round(now, 1),
+        rows.append({"berth": b, "cargo_share_pct": round(share * 100), "busy_now_pct": round(now, 1), "busy_source": source_now,
+                     "estimate_busy_pct": round(est_now, 1),
                      "busy_after_pct": round(after, 1), "peak_month": pd.Timestamp(peak_m + "-01").strftime("%b %Y"),
                      "peak_pct": round(peak, 1), "verdict_now": _verdict(now),
                      "usable_capacity_mt": cap_mt, "tonnes_12m_mt": round(bt["tonnes"] / 1e6, 2) if bt.get("tonnes") else None,
@@ -558,7 +637,7 @@ def berth_check(cargo: str, extra_pct: float) -> dict[str, Any]:
                      "verdict_after": max([v for v in (v_occ, v_cap) if v], key=lambda v: order[v])})
     worst = max(rows, key=lambda r: r["busy_after_pct"])
     plain = (f"{cargo} uses berth(s) {', '.join(r['berth'] for r in rows)}. With {extra_pct:.1f}% more {cargo}, the busiest of them "
-             f"(berth {worst['berth']}) would have a ship on about {worst['busy_after_pct']:.0f}% of days, against "
+             f"(berth {worst['berth']}) would have a ship about {worst['busy_after_pct']:.0f}% of the time, against "
              f"{worst['busy_now_pct']:.0f}% now: {worst['verdict_after'].lower()}."
              + (f" Berth(s) with room: {', '.join(r['berth'] for r in rows if r['verdict_after'] == 'Room')}: route the extra "
                 f"cargo there where possible." if any(r["verdict_after"] == "Room" for r in rows) and worst["verdict_after"] != "Room" else "")
@@ -566,16 +645,18 @@ def berth_check(cargo: str, extra_pct: float) -> dict[str, Any]:
                 if (worst.get("capacity_used_after_pct") or 0) > CAP_BUSY_ABOVE_PCT else ""))
     return {
         "available": True, "cargo": cargo, "extra_pct": extra_pct, "rows": rows, "verdict": worst["verdict_after"],
-        "plain": plain, "months": f"{pd.Timestamp(months[0] + '-01'):%b %Y} to {pd.Timestamp(months[-1] + '-01'):%b %Y}",
+        "plain": plain,
+        "months": (f"NMPA official {OFFICIAL_YEAR}" if any(r["busy_source"] == "official" for r in rows)
+                   else f"{pd.Timestamp(months[0] + '-01'):%b %Y} to {pd.Timestamp(months[-1] + '-01'):%b %Y}"),
         "thresholds": {"room_below_pct": ROOM_BELOW_PCT, "busy_above_pct": BUSY_ABOVE_PCT},
-        "method": ("Two checks, the stricter one decides. (1) Days with a ship: share of daily reports in the last 12 months on "
-                   "which the berth had a ship; 'room' below 65%, 'busy' above 80% (rules of thumb for multi-user berths). "
-                   "(2) Capacity: estimated tonnes at the berth (NMPA's official tonnes for each cargo, spread across berths by "
-                   "ship-days in the daily reports) against NMPA's usable capacity (Berth Capacity as on 31-3-2025); 'room' "
-                   "below 85%, 'busy' above 100%. Estimated only where the cargos priced here make up at least 75% of the "
-                   "berth's ship-days; otherwise only the first check is used. Containers at Berth 14 are counted in boxes, "
-                   "so its tonnes are not estimated."),
-        "source": "NMPA daily vessel position reports (berths occupied each day)",
+        "method": ("Two checks, the stricter one decides. (1) Time with a ship: NMPA's official berth occupancy for "
+                   f"{OFFICIAL_YEAR} (share of time a ship was at the berth); 'room' below 65%, 'busy' above 80% (rules of thumb "
+                   "for multi-user berths). The busiest month keeps the pattern seen in the daily reports. (2) Capacity: NMPA's "
+                   f"official tonnes at the berth in {OFFICIAL_YEAR} against NMPA's usable capacity (Berth Capacity as on "
+                   "31-3-2025); 'room' below 85%, 'busy' above 100%. Where NMPA's figures are missing, the daily-report estimate is "
+                   "used instead; that estimate counts a berth busy for a whole day if any ship, tug or idle craft appears there, "
+                   "so it overstates time busy at general-cargo and bulk berths."),
+        "source": f"{OFFICIAL_SOURCE}; NMPA Berth Capacity (as on 31-3-2025); NMPA daily vessel position reports (berths each cargo uses)",
     }
 
 

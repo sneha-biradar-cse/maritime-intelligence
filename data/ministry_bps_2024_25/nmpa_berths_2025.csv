@@ -1,0 +1,18 @@
+berth,cargo,draft_m,quay_length_m,max_ship_dwt,occupancy_2023_24_pct,occupancy_2024_25_pct
+Berth No.1,General Cargo,7.0,125.0,4000,,
+Berth No.2,General Cargo,10.5,198.0,30000,10.0,10.0
+Berth No.3,General Cargo,10.3,198.0,30000,24.0,25.0
+Berth No.4,General Cargo/Liq. Ammonia/Phosphoric Acid,9.5,198.0,30000,13.0,9.0
+Berth No.5,General Cargo/Bulk Cement/Edible Oil,9.5,198.0,30000,37.0,41.0
+Berth No.6,Coal/Bulk Cargo,9.5,198.0,30000,13.0,17.0
+Berth No.7,Coal/Bulk Cargo,9.5,198.0,30000,21.0,14.0
+Berth No.8,Coal/ Iron Ore (KIOCL),12.5,300.0,60000,44.0,23.0
+Berth No.9,LPG,10.5,330.0,45000,56.0,35.0
+Berth No.10,Crude/ POL Product,14.0,320.0,85000,58.0,63.0
+Berth No.11,Crude/ POL Product,14.0,320.0,85000,60.0,62.0
+Berth No.12,POL Product/LPG/Chemical,12.5,320.0,50000,74.0,68.0
+Berth No.13,POL Product,14.0,350.0,85000,75.0,83.0
+Berth No.14,Coal/Bulk cargo,14.0,350.0,90000,54.0,49.0
+Berth No.15,Coal (UPCL),14.0,350.0,90000,35.0,27.0
+Berth No.16,Coal/Bulk Cargo,14.0,325.0,90000,41.0,50.0
+Single Point Mooring (SPM),Crude,21.0,,300000,46.0,53.0

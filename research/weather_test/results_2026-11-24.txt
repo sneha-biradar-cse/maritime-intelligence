@@ -1,0 +1,12 @@
+Question                          tested months  MAE no-weather  MAE +weather   change
+Departure slip vs ETD (days)        1235     12           1.428         1.556    +9.0%
+Daily berthings                      269     12           1.282         1.356    +5.8%
+Daily sailings                       269     12           1.343         1.385    +3.1%
+Daily waiting                        269     12           1.219         1.265    +3.8%
+
+mean slip (days): heavy-rain ETD day 2.27 (n=11) | other days 0.8 (n=1508)
+mean daily berthings: heavy-rain days 2.50 (n=2) | other days 3.06
+mean daily sailings: heavy-rain days 5.00 (n=2) | other days 3.17
+mean daily waiting: heavy-rain days 5.50 (n=2) | other days 3.13
+correlation, daily max wind vs berthings / sailings: -0.11 / -0.11
+slip rows: 1519 | share sailing on ETD day or earlier: 83.9 %
